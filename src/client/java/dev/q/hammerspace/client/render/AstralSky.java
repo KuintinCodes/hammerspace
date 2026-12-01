@@ -2,7 +2,6 @@ package dev.q.hammerspace.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import dev.q.hammerspace.pocket.PocketDimension;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
@@ -52,24 +51,37 @@ public final class AstralSky {
         float seconds = (System.nanoTime() / 1_000_000_000L % 3600L) + (System.nanoTime() % 1_000_000_000L) / 1.0E9F;
 
         PoseStack poseStack = context.poseStack();
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(seconds * 0.35F));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(),
-                (pose, buffer) -> emitDome(pose, buffer, radius));
-        poseStack.popPose();
+        Rotation dome = new Rotation(seconds * 0.35F * Mth.DEG_TO_RAD, 0.0F);
+        Rotation sigil = new Rotation(-seconds * 1.2F * Mth.DEG_TO_RAD, 0.0F);
+        Rotation halo = new Rotation(seconds * 0.8F * Mth.DEG_TO_RAD, 11.0F * Mth.DEG_TO_RAD);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> {
+            emitDome(new Out(pose, buffer, dome), radius);
+            emitSigil(new Out(pose, buffer, sigil), radius * 0.9F, seconds);
+            ring(new Out(pose, buffer, halo), 0.0F, radius * 0.86F, radius * 0.012F, 160, argb(0.22F, 0.75F, 0.7F, 1.0F));
+        });
+    }
 
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(-seconds * 1.2F));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(),
-                (pose, buffer) -> emitSigil(pose, buffer, radius * 0.9F, seconds));
-        poseStack.popPose();
+    /** A spin about the vertical axis, optionally after a tilt about the X axis. */
+    private record Rotation(float yaw, float tilt) {
+    }
 
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(11.0F));
-        poseStack.mulPose(Axis.YP.rotationDegrees(seconds * 0.8F));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(),
-                (pose, buffer) -> ring(pose, buffer, 0.0F, radius * 0.86F, radius * 0.012F, 160, argb(0.22F, 0.75F, 0.7F, 1.0F)));
-        poseStack.popPose();
+    /** Writes vertices through a rotation. */
+    private record Out(PoseStack.Pose pose, VertexConsumer buffer, Rotation rotation) {
+        void vertex(float x, float y, float z, int color) {
+            if (rotation.tilt != 0.0F) {
+                float ct = Mth.cos(rotation.tilt);
+                float st = Mth.sin(rotation.tilt);
+                float ny = y * ct - z * st;
+                float nz = y * st + z * ct;
+                y = ny;
+                z = nz;
+            }
+            float cy = Mth.cos(rotation.yaw);
+            float sy = Mth.sin(rotation.yaw);
+            float nx = x * cy - z * sy;
+            float nz = x * sy + z * cy;
+            buffer.addVertex(pose, nx, y, nz).setColor(color);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -138,35 +150,34 @@ public final class AstralSky {
         blend(c, color, halo * 0.35F + core * 0.75F);
     }
 
-    private static void emitDome(PoseStack.Pose pose, VertexConsumer buffer, float radius) {
+    private static void emitDome(Out out, float radius) {
         for (int i = 0; i < LAT; i++) {
             for (int j = 0; j < LON; j++) {
                 int a = i * (LON + 1) + j;
                 int b = a + 1;
                 int d = a + LON + 1;
                 int e = d + 1;
-                vertex(pose, buffer, a, radius);
-                vertex(pose, buffer, b, radius);
-                vertex(pose, buffer, e, radius);
-                vertex(pose, buffer, d, radius);
-                vertex(pose, buffer, d, radius);
-                vertex(pose, buffer, e, radius);
-                vertex(pose, buffer, b, radius);
-                vertex(pose, buffer, a, radius);
+                vertex(out, a, radius);
+                vertex(out, b, radius);
+                vertex(out, e, radius);
+                vertex(out, d, radius);
+                vertex(out, d, radius);
+                vertex(out, e, radius);
+                vertex(out, b, radius);
+                vertex(out, a, radius);
             }
         }
     }
 
-    private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, int k, float radius) {
-        buffer.addVertex(pose, positions[k * 3] * radius, positions[k * 3 + 1] * radius, positions[k * 3 + 2] * radius)
-                .setColor(colors[k]);
+    private static void vertex(Out out, int k, float radius) {
+        out.vertex(positions[k * 3] * radius, positions[k * 3 + 1] * radius, positions[k * 3 + 2] * radius, colors[k]);
     }
 
     // ---------------------------------------------------------------------------------------------
     // The sigil overhead
     // ---------------------------------------------------------------------------------------------
 
-    private static void emitSigil(PoseStack.Pose pose, VertexConsumer buffer, float radius, float seconds) {
+    private static void emitSigil(Out out, float radius, float seconds) {
         float h = radius * 0.62F;
         float r = radius * 0.34F;
         float pulse = 0.75F + 0.25F * Mth.sin(seconds * 0.6F);
@@ -174,15 +185,15 @@ public final class AstralSky {
         int lavender = argb(0.3F * pulse, 0.82F, 0.72F, 1.0F);
         int faint = argb(0.18F * pulse, 0.7F, 0.85F, 1.0F);
 
-        ring(pose, buffer, h, r, r * 0.022F, 128, teal);
-        ring(pose, buffer, h, r * 0.9F, r * 0.01F, 128, lavender);
-        ring(pose, buffer, h, r * 0.42F, r * 0.014F, 96, teal);
+        ring(out, h, r, r * 0.022F, 128, teal);
+        ring(out, h, r * 0.9F, r * 0.01F, 128, lavender);
+        ring(out, h, r * 0.42F, r * 0.014F, 96, teal);
 
         // Twelve ticks between the outer rings.
         for (int t = 0; t < 12; t++) {
             float a = Mth.TWO_PI * t / 12;
             float len = t % 3 == 0 ? 0.16F : 0.08F;
-            flatLine(pose, buffer, h, Mth.cos(a) * r * 0.9F, Mth.sin(a) * r * 0.9F,
+            flatLine(out, h, Mth.cos(a) * r * 0.9F, Mth.sin(a) * r * 0.9F,
                     Mth.cos(a) * r * (0.9F - len), Mth.sin(a) * r * (0.9F - len), r * 0.012F, teal);
         }
         // Two interlaced triangles.
@@ -191,20 +202,20 @@ public final class AstralSky {
             for (int s = 0; s < 3; s++) {
                 float a0 = offset + Mth.TWO_PI * s / 3;
                 float a1 = offset + Mth.TWO_PI * (s + 1) / 3;
-                flatLine(pose, buffer, h, Mth.cos(a0) * r * 0.86F, Mth.sin(a0) * r * 0.86F,
+                flatLine(out, h, Mth.cos(a0) * r * 0.86F, Mth.sin(a0) * r * 0.86F,
                         Mth.cos(a1) * r * 0.86F, Mth.sin(a1) * r * 0.86F, r * 0.008F, tri == 0 ? lavender : faint);
             }
         }
     }
 
     /** A flat ring in the horizontal plane at height {@code y}. */
-    private static void ring(PoseStack.Pose pose, VertexConsumer buffer, float y, float radius, float width, int segments, int color) {
+    private static void ring(Out out, float y, float radius, float width, int segments, int color) {
         float inner = radius - width / 2;
         float outer = radius + width / 2;
         for (int s = 0; s < segments; s++) {
             float a0 = Mth.TWO_PI * s / segments;
             float a1 = Mth.TWO_PI * (s + 1) / segments;
-            quad(pose, buffer,
+            quad(out,
                     Mth.cos(a0) * inner, y, Mth.sin(a0) * inner,
                     Mth.cos(a0) * outer, y, Mth.sin(a0) * outer,
                     Mth.cos(a1) * outer, y, Mth.sin(a1) * outer,
@@ -212,7 +223,7 @@ public final class AstralSky {
         }
     }
 
-    private static void flatLine(PoseStack.Pose pose, VertexConsumer buffer, float y, float x0, float z0, float x1, float z1,
+    private static void flatLine(Out out, float y, float x0, float z0, float x1, float z1,
                                  float width, int color) {
         float dx = x1 - x0;
         float dz = z1 - z0;
@@ -222,20 +233,20 @@ public final class AstralSky {
         }
         float px = -dz / len * width / 2;
         float pz = dx / len * width / 2;
-        quad(pose, buffer, x0 - px, y, z0 - pz, x1 - px, y, z1 - pz, x1 + px, y, z1 + pz, x0 + px, y, z0 + pz, color);
+        quad(out, x0 - px, y, z0 - pz, x1 - px, y, z1 - pz, x1 + px, y, z1 + pz, x0 + px, y, z0 + pz, color);
     }
 
-    private static void quad(PoseStack.Pose pose, VertexConsumer buffer,
+    private static void quad(Out out,
                              float x0, float y0, float z0, float x1, float y1, float z1,
                              float x2, float y2, float z2, float x3, float y3, float z3, int color) {
-        buffer.addVertex(pose, x0, y0, z0).setColor(color);
-        buffer.addVertex(pose, x1, y1, z1).setColor(color);
-        buffer.addVertex(pose, x2, y2, z2).setColor(color);
-        buffer.addVertex(pose, x3, y3, z3).setColor(color);
-        buffer.addVertex(pose, x3, y3, z3).setColor(color);
-        buffer.addVertex(pose, x2, y2, z2).setColor(color);
-        buffer.addVertex(pose, x1, y1, z1).setColor(color);
-        buffer.addVertex(pose, x0, y0, z0).setColor(color);
+        out.vertex(x0, y0, z0, color);
+        out.vertex(x1, y1, z1, color);
+        out.vertex(x2, y2, z2, color);
+        out.vertex(x3, y3, z3, color);
+        out.vertex(x3, y3, z3, color);
+        out.vertex(x2, y2, z2, color);
+        out.vertex(x1, y1, z1, color);
+        out.vertex(x0, y0, z0, color);
     }
 
     // ---------------------------------------------------------------------------------------------

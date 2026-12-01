@@ -60,7 +60,7 @@ public class AstralButton extends Button {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), this.getWidth(), this.getHeight());
 
         Font font = Minecraft.getInstance().font;
-        FormattedText text = font.ellipsize(this.getMessage(), this.width - 6);
+        FormattedText text = font.substrByWidth(this.getMessage(), this.width - 6);
         graphics.centeredText(font, Language.getInstance().getVisualOrder(text),
                 this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, color);
 
