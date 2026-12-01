@@ -1,6 +1,7 @@
 package dev.q.hammerspace.init;
 
 import dev.q.hammerspace.Hammerspace;
+import dev.q.hammerspace.block.VoidTileBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -15,9 +16,9 @@ public final class ModBlocks {
 
     /**
      * The floor of every pocket dimension plot. Unbreakable so a player can never fall out of their pocket.
-     * Softly glowing so the void never feels pitch black.
+     * Softly glowing so the void never feels pitch black. Connected textures: see {@link VoidTileBlock}.
      */
-    public static final Block VOID_TILE = Registry.register(BuiltInRegistries.BLOCK, VOID_TILE_KEY, new Block(
+    public static final VoidTileBlock VOID_TILE = Registry.register(BuiltInRegistries.BLOCK, VOID_TILE_KEY, new VoidTileBlock(
             BlockBehaviour.Properties.of()
                     .setId(VOID_TILE_KEY)
                     .mapColor(MapColor.COLOR_BLACK)

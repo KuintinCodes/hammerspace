@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "hammerspace:block/void_tile/top_0_2",
+    "side": "hammerspace:block/void_tile/side",
+    "bottom": "hammerspace:block/void_tile/bottom",
+    "particle": "hammerspace:block/void_tile/side"
+  }
+}

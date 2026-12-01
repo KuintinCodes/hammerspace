@@ -1,6 +1,7 @@
 package dev.q.hammerspace.pocket;
 
 import dev.q.hammerspace.Hammerspace;
+import dev.q.hammerspace.block.VoidTileBlock;
 import dev.q.hammerspace.data.HammerspacePath;
 import dev.q.hammerspace.data.HammerspaceStatus;
 import dev.q.hammerspace.data.HammerspaceTiers;
@@ -76,7 +77,6 @@ public final class PocketDimension {
         BlockPos c = center(plot);
         BlockState barrier = Blocks.BARRIER.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
-        BlockState floor = ModBlocks.VOID_TILE.defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int flags = Block.UPDATE_CLIENTS;
 
@@ -95,11 +95,18 @@ public final class PocketDimension {
         // 2. Lay the floor.
         int r = HammerspaceTiers.pocketRadius(newTier);
         int h = HammerspaceTiers.pocketHeight(newTier);
+        // Each tile shows its slice of the inlay and connects to every neighbour inside the floor, so only the
+        // floor's outline gets a trim. Tiles from a smaller tier are reconnected as the floor grows around them.
         for (int x = -r; x <= r; x++) {
             for (int z = -r; z <= r; z++) {
                 pos.set(c.getX() + x, FLOOR_Y, c.getZ() + z);
-                if (!level.getBlockState(pos).is(ModBlocks.VOID_TILE)) {
-                    level.setBlock(pos, floor, flags);
+                BlockState tile = ModBlocks.VOID_TILE.slice(pos)
+                        .setValue(VoidTileBlock.NORTH, z > -r)
+                        .setValue(VoidTileBlock.SOUTH, z < r)
+                        .setValue(VoidTileBlock.WEST, x > -r)
+                        .setValue(VoidTileBlock.EAST, x < r);
+                if (level.getBlockState(pos) != tile) {
+                    level.setBlock(pos, tile, flags);
                 }
             }
         }

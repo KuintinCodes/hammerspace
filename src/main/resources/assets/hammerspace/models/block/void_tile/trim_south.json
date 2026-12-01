@@ -1,0 +1,33 @@
+{
+  "textures": {
+    "trim_h": "hammerspace:block/void_tile/trim_h",
+    "trim_v": "hammerspace:block/void_tile/trim_v",
+    "particle": "hammerspace:block/void_tile/side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        16,
+        14
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            2,
+            16,
+            0
+          ],
+          "texture": "#trim_h",
+          "cullface": "up"
+        }
+      }
+    }
+  ]
+}

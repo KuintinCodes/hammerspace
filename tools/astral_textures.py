@@ -93,70 +93,105 @@ def save(img, rel, mcmeta=None):
     print("wrote", os.path.relpath(path, os.path.join(ROOT, "..", "..", "..", "..", "..", "..")))
 
 
-# --- block: void tile ------------------------------------------------------------------------------------
-def void_tile(frames=8, size=32):
-    """Polished astral flagstone: dark violet-black stone with a faint nebula sheen, a broken silver inlay
-    frame, a small four-pointed astral mark, and hairline teal veins that breathe slowly (animated)."""
-    rng = np.random.default_rng(7)
-    stone = fbm(size, rng, octaves=4, base=4)
-    grain = fbm(size, rng, octaves=2, base=16)
-    sheen = fbm(size, rng, octaves=3, base=2)
-    veins = fbm(size, rng, octaves=2, base=2)
-    veins2 = fbm(size, rng, octaves=2, base=2)
+# --- block: void tile (connected) ----------------------------------------------------------------------
+# The floor is one continuous inlay four blocks across. Each block shows a 32px slice of it (chosen by its
+# position, see VoidTileBlock), and a silver trim is overlaid only on sides with no neighbouring tile.
+MEGA = 128
 
-    yy, xx = np.mgrid[0:size, 0:size] + 0.5
-    c = size / 2.0
-    dx, dy = xx - c, yy - c
 
-    vein = smoothstep(0.955, 0.99, 1.0 - np.abs(veins - 0.5) * 2.0)
-    vein2 = smoothstep(0.965, 0.995, 1.0 - np.abs(veins2 - 0.5) * 2.0)
+def _seg_dist(px, py, x0, y0, x1, y1):
+    dx, dy = x1 - x0, y1 - y0
+    t = np.clip(((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+    return np.hypot(px - (x0 + t * dx), py - (y0 + t * dy))
 
-    base = lerp(VOID0, INDIGO, smoothstep(0.2, 0.9, stone))
-    base = lerp(base, DEEP_VIOLET, smoothstep(0.55, 0.95, sheen) * 0.55)
-    base = base * (0.9 + 0.2 * grain[..., None])
 
-    # Bevelled flagstone edges.
-    hi = np.zeros((size, size))
-    hi[0, :] = 0.22
-    hi[:, 0] = 0.22
-    lo = np.zeros((size, size))
-    lo[-1, :] = 0.6
-    lo[:, -1] = 0.6
-    base = base + hi[..., None] * LAVENDER * 0.6
-    base = base * (1 - lo[..., None])
+def _wrap_dist(px, py, cx, cy):
+    """Distance to (cx, cy) on the 128px torus, so the pattern tiles seamlessly."""
+    dx = (px - cx + MEGA / 2) % MEGA - MEGA / 2
+    dy = (py - cy + MEGA / 2) % MEGA - MEGA / 2
+    return dx, dy
 
-    # Broken inlay frame: a thin inset square, open at the middle of each side, with corner studs.
-    inset = 4.5
-    half = c - inset
-    on_frame = (np.abs(np.maximum(np.abs(dx), np.abs(dy)) - half) < 0.5)
-    gap = (np.abs(dx) < 3.2) | (np.abs(dy) < 3.2)
-    frame = (on_frame & ~gap).astype(float)
-    studs = np.zeros((size, size))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            studs += np.exp(-(((dx - sx * half) ** 2 + (dy - sy * half) ** 2) / 0.9))
 
-    # Four-pointed astral mark at the centre.
-    star = np.abs(dx) * np.abs(dy)
-    mark = smoothstep(2.2, 0.0, star) * smoothstep(6.5, 1.0, np.hypot(dx, dy))
-    core = np.exp(-(dx ** 2 + dy ** 2) / 1.6)
+def void_floor(frames=8):
+    rng = np.random.default_rng(17)
+    stone = fbm(MEGA, rng, octaves=5, base=4)
+    sheen = fbm(MEGA, rng, octaves=3, base=2)
+    grain = fbm(MEGA, rng, octaves=2, base=32)
+    yy, xx = np.mgrid[0:MEGA, 0:MEGA] + 0.5
+
+    # Polished void stone: near-black indigo with a slow violet sheen and fine grain.
+    base = lerp(VOID0 * 1.2, INDIGO * 0.95, smoothstep(0.25, 0.9, stone))
+    base = lerp(base, DEEP_VIOLET * 0.9, smoothstep(0.55, 0.95, sheen) * 0.45)
+    base = base * (0.93 + 0.14 * grain[..., None])
+
+    # Rosette at the centre of each 4x4: two rings and a soft four-pointed light.
+    dx, dy = _wrap_dist(xx, yy, MEGA / 2, MEGA / 2)
+    r = np.hypot(dx, dy)
+    ring_outer = smoothstep(1.2, 0.3, np.abs(r - 30.0))
+    ring_inner = smoothstep(0.9, 0.2, np.abs(r - 23.0))
+    star = smoothstep(2.4, 0.0, np.abs(dx) * np.abs(dy) / 6.0) * smoothstep(14.0, 2.0, r)
+    core = np.exp(-(r / 2.6) ** 2)
+
+    # Ley lines from each rosette to the corners, where four of them meet in a small node.
+    ley = np.zeros_like(r)
+    for (ex, ey) in [(0, 0), (MEGA, 0), (0, MEGA), (MEGA, MEGA)]:
+        d = _seg_dist(xx, yy, MEGA / 2, MEGA / 2, ex, ey)
+        ley = np.maximum(ley, smoothstep(0.9, 0.15, d))
+    ley = ley * smoothstep(30.5, 33.0, r)          # starts outside the outer ring
+    cdx, cdy = _wrap_dist(xx, yy, 0, 0)
+    cr = np.hypot(cdx, cdy)
+    node = smoothstep(1.0, 0.2, np.abs(np.abs(cdx) + np.abs(cdy) - 6.0)) + np.exp(-(cr / 1.6) ** 2)
+    ley = ley * smoothstep(5.0, 7.0, np.abs(cdx) + np.abs(cdy))
+
+    # Faint secondary lattice between the rosettes (every two blocks), barely there.
+    lattice = np.zeros_like(r)
+    for off in (0, 64):
+        lattice = np.maximum(lattice, smoothstep(0.6, 0.0, np.abs((xx - off) % MEGA - 0.0)))
+        lattice = np.maximum(lattice, smoothstep(0.6, 0.0, np.abs((yy - off) % MEGA - 0.0)))
+    lattice = lattice * 0.0  # kept as a hook; the floor reads cleaner without it
 
     out = []
-    for fidx in range(frames):
-        phase = fidx / frames * 2 * math.pi
-        breathe = 0.5 + 0.5 * math.sin(phase)
+    for f in range(frames):
+        ph = f / frames * 2 * math.pi
+        breathe = 0.5 + 0.5 * math.sin(ph)
         img = base.copy()
-        img = lerp(img, TEAL * 0.85, vein * (0.25 + 0.4 * breathe))
-        img = lerp(img, LAVENDER * 0.7, vein2 * (0.25 + 0.35 * (1 - breathe)))
-        img = lerp(img, SILVER * 0.55, frame * 0.8)
-        img = lerp(img, SILVER, np.clip(studs, 0, 1) * 0.6)
-        img = lerp(img, lerp(TEAL, PALE_TEAL, breathe) * 0.9, mark * (0.6 + 0.3 * breathe))
-        img = lerp(img, PALE_TEAL, core * (0.4 + 0.4 * breathe))
-        out.append(to_image(img))
-    strip = Image.new("RGBA", (size, size * frames))
-    for i, frame_img in enumerate(out):
-        strip.paste(frame_img, (0, i * size))
-    save(strip, "block/void_tile.png", {"animation": {"frametime": 10, "interpolate": True}})
+        img = lerp(img, SILVER * 0.62, ring_outer * 0.75)
+        img = lerp(img, TEAL * (0.6 + 0.3 * breathe), ring_inner * (0.55 + 0.25 * breathe))
+        img = lerp(img, TEAL * 0.8, ley * (0.35 + 0.3 * breathe))
+        img = lerp(img, SILVER * 0.7, np.clip(node, 0, 1) * 0.7)
+        img = lerp(img, lerp(TEAL, PALE_TEAL, breathe), star * (0.55 + 0.3 * breathe))
+        img = lerp(img, PALE_TEAL, core * (0.5 + 0.4 * breathe))
+        out.append(img)
+
+    for u in range(4):
+        for v in range(4):
+            strip = Image.new("RGBA", (32, 32 * frames))
+            for f, img in enumerate(out):
+                strip.paste(to_image(img[v * 32:(v + 1) * 32, u * 32:(u + 1) * 32]), (0, f * 32))
+            save(strip, f"block/void_tile/top_{u}_{v}.png", {"animation": {"frametime": 12, "interpolate": True}})
+
+    # Side and bottom: the same stone, with a thin silver lip along the top edge.
+    rng2 = np.random.default_rng(23)
+    side_noise = fbm(32, rng2, octaves=4, base=4)
+    side = lerp(VOID0 * 1.2, INDIGO * 0.9, smoothstep(0.25, 0.9, side_noise))
+    side[0, :] = SILVER * 0.6
+    side[1, :] = lerp(side[1, :], TEAL * 0.6, 0.6)
+    side[-1, :] = side[-1, :] * 0.5
+    save(to_image(side), "block/void_tile/side.png")
+    save(to_image(lerp(VOID0 * 1.2, INDIGO * 0.8, smoothstep(0.25, 0.9, side_noise))), "block/void_tile/bottom.png")
+
+    # Edge trim, 4px deep: dark outer edge, silver band, teal glow fading inward.
+    profile = [OUTLINE, SILVER * 0.85, SILVER * 0.55, TEAL * 0.55]
+    trim_h = np.zeros((32, 32, 3))
+    trim_v = np.zeros((32, 32, 3))
+    for i, c in enumerate(profile):
+        trim_h[i, :] = c
+        trim_v[:, i] = c
+    for i in range(0, 32, 8):  # small studs along the band
+        trim_h[1:3, i + 3:i + 5] = PALE_TEAL * 0.9
+        trim_v[i + 3:i + 5, 1:3] = PALE_TEAL * 0.9
+    save(to_image(trim_h), "block/void_tile/trim_h.png")
+    save(to_image(trim_v), "block/void_tile/trim_v.png")
 
 
 # --- items -----------------------------------------------------------------------------------------------
@@ -651,7 +686,7 @@ def astral_sky(face=1024):
 
 
 if __name__ == "__main__":
-    void_tile()
+    void_floor()
     rift_crystal()
     spatial_fold()
     gui()

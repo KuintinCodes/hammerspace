@@ -23,7 +23,7 @@ Every push also builds the jar on GitHub Actions (`.github/workflows/build.yml`)
 | Craft a **Rift Crystal** (gold, amethyst, ender pearl) and use it | You are attuned. The crystal shatters. |
 | Press **H** | A crack tears open in the air beside you. |
 | **Click the crack** (either button) | You reach in and your hammerspace opens: 27 slots to start. |
-| Press **H** again | The crack seals. It also seals by itself if you walk away or leave it alone for 20 seconds. |
+| Press **H** again | The crack seals. It also seals by itself once you are 16 blocks away, or after 20 seconds left alone. |
 | Craft **Spatial Folds** (obsidian, amethyst, ender pearl → 2) | The upgrade material for both paths. |
 | Click **Upgrades** in the hammerspace | Choose one path. This choice is permanent. |
 
@@ -64,8 +64,10 @@ Your pocket is a private plot adrift in the astral void. Overhead there are no s
 and teal wisps drift across a deep indigo sky, a pale astral river of light arcs from horizon to horizon,
 two distant astral bodies glow through the haze, and a vast arcane sigil of rings hangs directly overhead.
 The whole sky turns very slowly.
-Soft teal and lavender motes hang in the air and drift upward. The floor is unbreakable Void Tile,
-polished astral flagstone whose teal veins slowly breathe; the walls and ceiling are invisible barriers.
+Soft teal and lavender motes hang in the air and drift upward. The floor is unbreakable Void Tile:
+polished void stone with connected textures, so the whole floor reads as one continuous astral inlay
+(rosettes every four blocks, joined by glowing ley lines that slowly breathe) framed by a silver trim
+around its outline only. The walls and ceiling are invisible barriers.
 Place chests, build, decorate.
 
 | Tier | Plot | Height | Crack slots | Cost |
@@ -88,7 +90,8 @@ silver line work.
 
 - **Items and block** are 32×32. The Rift Crystal is animated (nebula drifting inside its facets, a sheen
   sweeping across, an orbital ring of light), the Spatial Fold is a sheet of the void folded like a fan, and
-  Void Tile's veins pulse.
+  Void Tile is a connected texture: each block shows its slice of a four-block inlay (picked
+  from its position) and gets a trim only on sides with no neighbouring tile.
 - **GUI**: the vault is a silver-framed panel of drifting void with recessed slots. Panels, buttons, tabs,
   the search field and the upgrade cards are nine-slice sprites, and unopened space shows as sealed slots.
 - **The pocket sky** is a 6×1024px cube map, smoothly filtered, drawn unlit around the camera.
@@ -111,6 +114,7 @@ All textures, the sky included, come from `tools/astral_textures.py` (Pillow + N
 src/main/java/dev/q/hammerspace
 ├── Hammerspace / HammerspaceConfig     mod entry point, config file
 ├── entity/RiftEntity                   the crack: kinds, geometry, opening/closing, clicking
+├── block/VoidTileBlock                  connected-texture floor tile
 ├── init/                               blocks, items, entity, menu type, attachments, creative tab
 ├── data/                               status (synced), storage, tiers & costs, return crack
 ├── menu/                               HammerspaceMenu (pages, buttons), slots

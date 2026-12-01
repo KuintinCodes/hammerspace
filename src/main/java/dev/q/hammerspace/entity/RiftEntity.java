@@ -64,6 +64,8 @@ public class RiftEntity extends Entity {
     }
 
     public static final int OPEN_TICKS = 10;
+    /** Walk this far away and the crack seals itself, so it never lingers (or keeps chunks busy) unused. */
+    public static final double CLOSE_DISTANCE = 16.0;
     public static final int CLOSE_TICKS = 8;
 
     private static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.BYTE);
@@ -74,7 +76,7 @@ public class RiftEntity extends Entity {
     private static final EntityDataAccessor<Boolean> DATA_CLOSING = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.BOOLEAN);
 
     private @Nullable UUID ownerUuid;
-    /** An anchor stays open while its owner is nearby, no matter how long they leave it alone. */
+    /** An anchor (the crack you arrive through) stays open while its owner is within range, however long they leave it. */
     private boolean anchor;
     private int idleTicks;
     private int closeTicks;
@@ -236,13 +238,14 @@ public class RiftEntity extends Entity {
         }
 
         ServerPlayer owner = owner();
-        if (owner == null || owner.level() != level || !owner.isAlive() || owner.distanceToSqr(this) > 24 * 24) {
+        if (owner == null || owner.level() != level || !owner.isAlive()
+                || owner.distanceToSqr(this) > CLOSE_DISTANCE * CLOSE_DISTANCE) {
             close();
             return;
         }
 
         boolean inUse = owner.containerMenu instanceof HammerspaceMenu menu && menu.rift() == this;
-        if (inUse || (anchor && owner.distanceToSqr(this) < 48 * 48)) {
+        if (inUse || anchor) {
             idleTicks = 0;
         } else if (++idleTicks > HammerspaceConfig.RIFT_IDLE_SECONDS * 20) {
             close();

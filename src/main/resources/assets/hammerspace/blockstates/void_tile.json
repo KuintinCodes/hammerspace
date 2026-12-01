@@ -1,7 +1,180 @@
 {
-  "variants": {
-    "": {
-      "model": "hammerspace:block/void_tile"
+  "multipart": [
+    {
+      "when": {
+        "u": "0",
+        "v": "0"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_0_0"
+      }
+    },
+    {
+      "when": {
+        "u": "0",
+        "v": "1"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_0_1"
+      }
+    },
+    {
+      "when": {
+        "u": "0",
+        "v": "2"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_0_2"
+      }
+    },
+    {
+      "when": {
+        "u": "0",
+        "v": "3"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_0_3"
+      }
+    },
+    {
+      "when": {
+        "u": "1",
+        "v": "0"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_1_0"
+      }
+    },
+    {
+      "when": {
+        "u": "1",
+        "v": "1"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_1_1"
+      }
+    },
+    {
+      "when": {
+        "u": "1",
+        "v": "2"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_1_2"
+      }
+    },
+    {
+      "when": {
+        "u": "1",
+        "v": "3"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_1_3"
+      }
+    },
+    {
+      "when": {
+        "u": "2",
+        "v": "0"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_2_0"
+      }
+    },
+    {
+      "when": {
+        "u": "2",
+        "v": "1"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_2_1"
+      }
+    },
+    {
+      "when": {
+        "u": "2",
+        "v": "2"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_2_2"
+      }
+    },
+    {
+      "when": {
+        "u": "2",
+        "v": "3"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_2_3"
+      }
+    },
+    {
+      "when": {
+        "u": "3",
+        "v": "0"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_3_0"
+      }
+    },
+    {
+      "when": {
+        "u": "3",
+        "v": "1"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_3_1"
+      }
+    },
+    {
+      "when": {
+        "u": "3",
+        "v": "2"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_3_2"
+      }
+    },
+    {
+      "when": {
+        "u": "3",
+        "v": "3"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/top_3_3"
+      }
+    },
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/trim_north"
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/trim_south"
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/trim_west"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "hammerspace:block/void_tile/trim_east"
+      }
     }
-  }
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "hammerspace:block/void_tile"
+    "model": "hammerspace:block/void_tile/inventory"
   }
 }
