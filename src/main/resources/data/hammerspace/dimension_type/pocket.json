@@ -14,6 +14,6 @@
   "skybox": "end",
   "cardinal_light": "default",
   "attributes": {
-    "minecraft:visual/fog_color": "#0b0620"
+    "minecraft:visual/fog_color": "#0d0a26"
   }
 }

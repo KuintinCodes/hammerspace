@@ -58,8 +58,8 @@ public final class HammerspaceActions {
         crystal.consume(1, player);
 
         ServerLevel level = level(player);
-        level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(),
-                20, 0.6, 0.8, 0.6, 0.02);
+        level.sendParticles(ParticleTypes.GLOW, player.getX(), player.getY() + 1.0, player.getZ(),
+                24, 0.6, 0.8, 0.6, 0.02);
         level.playSound((Player) null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2F, 0.5F);
         level.playSound((Player) null, player.getX(), player.getY(), player.getZ(),

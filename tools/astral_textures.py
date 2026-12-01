@@ -1,0 +1,489 @@
+"""Generates every Hammerspace texture in the Astral-Void style.
+
+Run from the repository root:  python3 tools/astral_textures.py
+Needs Pillow and NumPy. Output is deterministic (fixed seeds), so re-running only changes what you edit here.
+
+Palette: near-black void indigo, deep astral violet, lavender, ethereal teal and a pale silver for line work.
+"""
+import json
+import math
+import os
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "assets", "hammerspace", "textures")
+
+# --- palette (RGB, 0..1) ---------------------------------------------------------------------------------
+def hexc(h):
+    h = h.lstrip("#")
+    return np.array([int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)])
+
+VOID0 = hexc("04030b")
+VOID1 = hexc("0b0920")
+INDIGO = hexc("17123d")
+DEEP_VIOLET = hexc("2d1a63")
+VIOLET = hexc("6a45c8")
+LAVENDER = hexc("bda6ff")
+TEAL = hexc("39d3c4")
+PALE_TEAL = hexc("a6fff2")
+SILVER = hexc("dcdff2")
+OUTLINE = hexc("0a0618")
+
+
+def lerp(a, b, t):
+    t = np.asarray(t, dtype=float)
+    if t.ndim:
+        t = t[..., None]
+    return a + (b - a) * t
+
+
+def smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+# --- tileable value noise ----------------------------------------------------------------------------------
+def periodic_noise(size, cells, rng):
+    """Smooth value noise that wraps seamlessly on a size x size tile."""
+    grid = rng.random((cells, cells))
+    coords = np.arange(size) / size * cells
+    i0 = np.floor(coords).astype(int)
+    f = coords - i0
+    f = f * f * (3 - 2 * f)
+    i1 = (i0 + 1) % cells
+    i0 %= cells
+    y0, x0 = np.meshgrid(i0, i0, indexing="ij")
+    y1, x1 = np.meshgrid(i1, i1, indexing="ij")
+    fy, fx = np.meshgrid(f, f, indexing="ij")
+    a = grid[y0, x0] * (1 - fx) + grid[y0, x1] * fx
+    b = grid[y1, x0] * (1 - fx) + grid[y1, x1] * fx
+    return a * (1 - fy) + b * fy
+
+
+def fbm(size, rng, octaves=4, base=4):
+    total = np.zeros((size, size))
+    amp, norm = 1.0, 0.0
+    for o in range(octaves):
+        cells = base * 2 ** o
+        if cells > size:
+            break
+        total += periodic_noise(size, cells, rng) * amp
+        norm += amp
+        amp *= 0.5
+    return total / norm
+
+
+def to_image(rgb, alpha=None):
+    rgb = np.clip(rgb, 0, 1)
+    if alpha is None:
+        alpha = np.ones(rgb.shape[:2])
+    arr = np.dstack([rgb, np.clip(alpha, 0, 1)[..., None]])
+    return Image.fromarray((arr * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def save(img, rel, mcmeta=None):
+    path = os.path.join(ROOT, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+    if mcmeta is not None:
+        with open(path + ".mcmeta", "w") as f:
+            json.dump(mcmeta, f, indent=2)
+            f.write("\n")
+    print("wrote", os.path.relpath(path, os.path.join(ROOT, "..", "..", "..", "..", "..", "..")))
+
+
+# --- block: void tile ------------------------------------------------------------------------------------
+def void_tile(frames=8, size=32):
+    """Polished astral flagstone: dark violet-black stone with a faint nebula sheen, a broken silver inlay
+    frame, a small four-pointed astral mark, and hairline teal veins that breathe slowly (animated)."""
+    rng = np.random.default_rng(7)
+    stone = fbm(size, rng, octaves=4, base=4)
+    grain = fbm(size, rng, octaves=2, base=16)
+    sheen = fbm(size, rng, octaves=3, base=2)
+    veins = fbm(size, rng, octaves=2, base=2)
+    veins2 = fbm(size, rng, octaves=2, base=2)
+
+    yy, xx = np.mgrid[0:size, 0:size] + 0.5
+    c = size / 2.0
+    dx, dy = xx - c, yy - c
+
+    vein = smoothstep(0.955, 0.99, 1.0 - np.abs(veins - 0.5) * 2.0)
+    vein2 = smoothstep(0.965, 0.995, 1.0 - np.abs(veins2 - 0.5) * 2.0)
+
+    base = lerp(VOID0, INDIGO, smoothstep(0.2, 0.9, stone))
+    base = lerp(base, DEEP_VIOLET, smoothstep(0.55, 0.95, sheen) * 0.55)
+    base = base * (0.9 + 0.2 * grain[..., None])
+
+    # Bevelled flagstone edges.
+    hi = np.zeros((size, size))
+    hi[0, :] = 0.22
+    hi[:, 0] = 0.22
+    lo = np.zeros((size, size))
+    lo[-1, :] = 0.6
+    lo[:, -1] = 0.6
+    base = base + hi[..., None] * LAVENDER * 0.6
+    base = base * (1 - lo[..., None])
+
+    # Broken inlay frame: a thin inset square, open at the middle of each side, with corner studs.
+    inset = 4.5
+    half = c - inset
+    on_frame = (np.abs(np.maximum(np.abs(dx), np.abs(dy)) - half) < 0.5)
+    gap = (np.abs(dx) < 3.2) | (np.abs(dy) < 3.2)
+    frame = (on_frame & ~gap).astype(float)
+    studs = np.zeros((size, size))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            studs += np.exp(-(((dx - sx * half) ** 2 + (dy - sy * half) ** 2) / 0.9))
+
+    # Four-pointed astral mark at the centre.
+    star = np.abs(dx) * np.abs(dy)
+    mark = smoothstep(2.2, 0.0, star) * smoothstep(6.5, 1.0, np.hypot(dx, dy))
+    core = np.exp(-(dx ** 2 + dy ** 2) / 1.6)
+
+    out = []
+    for fidx in range(frames):
+        phase = fidx / frames * 2 * math.pi
+        breathe = 0.5 + 0.5 * math.sin(phase)
+        img = base.copy()
+        img = lerp(img, TEAL * 0.85, vein * (0.25 + 0.4 * breathe))
+        img = lerp(img, LAVENDER * 0.7, vein2 * (0.25 + 0.35 * (1 - breathe)))
+        img = lerp(img, SILVER * 0.55, frame * 0.8)
+        img = lerp(img, SILVER, np.clip(studs, 0, 1) * 0.6)
+        img = lerp(img, lerp(TEAL, PALE_TEAL, breathe) * 0.9, mark * (0.6 + 0.3 * breathe))
+        img = lerp(img, PALE_TEAL, core * (0.4 + 0.4 * breathe))
+        out.append(to_image(img))
+    strip = Image.new("RGBA", (size, size * frames))
+    for i, frame_img in enumerate(out):
+        strip.paste(frame_img, (0, i * size))
+    save(strip, "block/void_tile.png", {"animation": {"frametime": 10, "interpolate": True}})
+
+
+# --- items -----------------------------------------------------------------------------------------------
+SS = 8  # supersampling factor for the painted items
+
+
+def outline_and_crisp(img, threshold=110):
+    """Downsampled painted art -> crisp pixel-art alpha plus a 1px dark outline."""
+    arr = np.array(img).astype(float) / 255.0
+    alpha = arr[..., 3]
+    solid = alpha > threshold / 255.0
+    rgb = arr[..., :3].copy()
+    # Un-premultiply soft edges into full colour.
+    rgb[solid] = rgb[solid] / np.maximum(alpha[solid, None], 1e-3)
+    out_alpha = solid.astype(float)
+    pad = np.pad(solid, 1)
+    neighbour = pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
+    ring = neighbour & ~solid
+    rgb[ring] = OUTLINE
+    out_alpha[ring] = 1.0
+    return to_image(rgb, out_alpha)
+
+
+def paint_layer(size, polys_and_fills):
+    """polys_and_fills: list of (polygon points in 0..size units, fill function(x, y) -> (r, g, b))."""
+    big = size * SS
+    canvas = np.zeros((big, big, 4))
+    yy, xx = (np.mgrid[0:big, 0:big] + 0.5) / SS
+    for poly, fill in polys_and_fills:
+        mask_img = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(mask_img).polygon([(x * SS, y * SS) for x, y in poly], fill=255)
+        mask = np.array(mask_img) / 255.0
+        col = fill(xx, yy)
+        canvas[..., :3] = canvas[..., :3] * (1 - mask[..., None]) + col * mask[..., None]
+        canvas[..., 3] = np.maximum(canvas[..., 3], mask)
+    img = Image.fromarray((np.clip(canvas, 0, 1) * 255).astype(np.uint8), "RGBA")
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def rift_crystal(frames=8, size=32):
+    """A tall astral crystal with drifting nebula inside its facets and a glowing core, girdled by a thin
+    orbital ring of light, with a sheen sweeping across it (animated)."""
+    rng = np.random.default_rng(3)
+    neb = fbm(64, rng, octaves=4, base=4)
+    cx = 16.0
+    top, bottom = 2.5, 28.0
+    w = 6.2
+    shoulder_t, shoulder_b = 9.5, 21.5
+    left_face = [(cx, top), (cx - w, shoulder_t), (cx - w + 0.4, shoulder_b), (cx, bottom), (cx - 1.4, 15.0)]
+    center_face = [(cx, top), (cx - 1.4, 15.0), (cx, bottom), (cx + 2.0, 15.5)]
+    right_face = [(cx, top), (cx + 2.0, 15.5), (cx, bottom), (cx + w - 0.3, shoulder_b), (cx + w, shoulder_t)]
+
+    def ring_poly(r0, r1, a0, a1, cy=17.0, tilt=0.32):
+        pts = []
+        for k in range(25):
+            a = a0 + (a1 - a0) * k / 24
+            pts.append((cx + r1 * math.cos(a), cy + r1 * tilt * math.sin(a) - 1.4 * math.cos(a)))
+        for k in range(24, -1, -1):
+            a = a0 + (a1 - a0) * k / 24
+            pts.append((cx + r0 * math.cos(a), cy + r0 * tilt * math.sin(a) - 1.4 * math.cos(a)))
+        return pts
+
+    frames_out = []
+    for fidx in range(frames):
+        phase = fidx / frames
+
+        def facet(c0, c1, brightness, swirl):
+            def fill(x, y):
+                t = np.clip((y - top) / (bottom - top), 0, 1)
+                col = lerp(c0, c1, t) * brightness
+                ix = np.clip(((x * 2 + phase * 8) % 64).astype(int), 0, 63)
+                iy = np.clip((y * 2).astype(int), 0, 63)
+                col = lerp(col, swirl, smoothstep(0.55, 0.85, neb[iy, ix]) * 0.5)
+                core = np.exp(-(((x - cx) / 2.6) ** 2 + ((y - 15.5) / 5.5) ** 2))
+                col = lerp(col, PALE_TEAL, core * 0.6)
+                band = np.exp(-(((x + y * 0.55) - (phase * 52 - 4)) / 2.0) ** 2)
+                return lerp(col, np.array([1.0, 1.0, 1.0]), band * 0.55)
+            return fill
+
+        def glow(c):
+            return lambda x, y: np.broadcast_to(c, x.shape + (3,))
+
+        layer = paint_layer(size, [
+            (ring_poly(10.0, 11.4, math.pi, 2 * math.pi), glow(TEAL * 0.75)),            # back half of the ring
+            (left_face, facet(LAVENDER, VIOLET, 1.05, TEAL)),
+            (right_face, facet(VIOLET, DEEP_VIOLET, 0.85, LAVENDER)),
+            (center_face, facet(PALE_TEAL, TEAL, 1.0, LAVENDER)),
+            (ring_poly(10.0, 11.4, 0.0, math.pi), glow(PALE_TEAL)),                       # front half
+        ])
+        img = outline_and_crisp(layer, threshold=95)
+        arr = np.array(img).astype(float) / 255.0
+        flare = 0.5 + 0.5 * math.cos(phase * 2 * math.pi)
+        for (x, y, k) in [(16, 2, 1.0), (16, 1, 0.55), (15, 2, 0.45), (17, 2, 0.45), (16, 3, 0.7)]:
+            a = k * flare
+            if arr[y, x, 3] == 0:
+                arr[y, x, :3] = PALE_TEAL
+            arr[y, x, :3] = lerp(arr[y, x, :3], np.array([1.0, 1.0, 1.0]), a * 0.8)
+            arr[y, x, 3] = max(arr[y, x, 3], a)
+        frames_out.append(Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA"))
+
+    strip = Image.new("RGBA", (size, size * frames))
+    for i, f in enumerate(frames_out):
+        strip.paste(f, (0, i * size))
+    save(strip, "item/rift_crystal.png", {"animation": {"frametime": 3, "interpolate": True}})
+
+
+def spatial_fold(size=32):
+    """A sheet of the void, folded like a fan: each panel shows drifting nebula, the creases are traced in
+    silver and the leading edges glow teal."""
+    rng = np.random.default_rng(11)
+    neb = fbm(64, rng, octaves=4, base=4)
+    neb2 = fbm(64, rng, octaves=3, base=8)
+
+    def nebula(shade, tint):
+        def fill(x, y):
+            ix = np.clip((x * 2).astype(int), 0, 63)
+            iy = np.clip((y * 2).astype(int), 0, 63)
+            n = neb[iy, ix]
+            m = neb2[iy, ix]
+            col = lerp(VOID0, DEEP_VIOLET, smoothstep(0.25, 0.8, n))
+            col = lerp(col, VIOLET, smoothstep(0.7, 0.95, n) * 0.6)
+            col = lerp(col, tint, smoothstep(0.6, 0.88, m) * 0.75)
+            return col * shade
+        return fill
+
+    # Accordion fold: five panels zig-zagging left to right, fanned slightly.
+    xs = [4.0, 10.0, 15.5, 21.0, 26.5, 28.5]
+    tops = [9.0, 5.5, 8.0, 4.5, 7.0, 8.5]
+    bots = [26.5, 23.5, 27.0, 23.0, 26.0, 25.0]
+    panels = []
+    for i in range(5):
+        poly = [(xs[i], tops[i]), (xs[i + 1], tops[i + 1]), (xs[i + 1], bots[i + 1]), (xs[i], bots[i])]
+        lit = i % 2 == 0
+        panels.append((poly, nebula(1.35 if lit else 0.75, TEAL if lit else LAVENDER)))
+    layer = paint_layer(size, panels)
+    img = outline_and_crisp(layer)
+    arr = np.array(img).astype(float) / 255.0
+
+    def draw_line(x0, y0, x1, y1, col, k):
+        steps = int(max(abs(x1 - x0), abs(y1 - y0)) * 3) + 1
+        for s in range(steps + 1):
+            t = s / steps
+            x = int(round(x0 + (x1 - x0) * t))
+            y = int(round(y0 + (y1 - y0) * t))
+            if 0 <= x < size and 0 <= y < size and arr[y, x, 3] > 0:
+                arr[y, x, :3] = lerp(arr[y, x, :3], col, k)
+
+    for i in range(1, 5):  # creases
+        draw_line(xs[i], tops[i] + 1, xs[i], bots[i] - 1, LAVENDER, 0.45 if i % 2 else 0.25)
+    for i in range(5):  # glowing top edges
+        draw_line(xs[i] + 0.5, tops[i] + 0.6, xs[i + 1] - 0.5, tops[i + 1] + 0.6, PALE_TEAL, 0.7)
+    save(Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA"), "item/spatial_fold.png")
+
+
+# --- GUI -------------------------------------------------------------------------------------------------
+def nine_slice(border, w, h):
+    return {"gui": {"scaling": {"type": "nine_slice", "width": w, "height": h, "border": border}}}
+
+
+def void_fill(w, h, seed, brightness=1.0):
+    """Deep void with faint nebula drifting through it."""
+    rng = np.random.default_rng(seed)
+    n = fbm(256, rng, octaves=4, base=3)[:h, :w]
+    m = fbm(256, rng, octaves=3, base=6)[:h, :w]
+    yy = np.linspace(0, 1, h)[:, None] * np.ones((1, w))
+    col = lerp(VOID1, VOID0, yy)
+    col = lerp(col, DEEP_VIOLET, smoothstep(0.45, 0.9, n) * 0.85)
+    col = lerp(col, VIOLET * 0.7, smoothstep(0.78, 0.98, n) * 0.45)
+    col = lerp(col, TEAL * 0.5, smoothstep(0.68, 0.95, m) * 0.45)
+    return col * brightness
+
+
+def tiling_void(w, h, border, seed):
+    """Void fill whose centre (inside the nine-slice border) tiles seamlessly, as the game tiles it."""
+    cw, ch = w - 2 * border, h - 2 * border
+    n_size = max(cw, ch)
+    rng = np.random.default_rng(seed)
+    n = fbm(n_size, rng, octaves=3, base=2)
+    m = fbm(n_size, rng, octaves=3, base=4)
+    if cw != ch:  # only square centres tile perfectly; rectangular ones get a flat bed
+        n = np.full((n_size, n_size), 0.3)
+        m = np.full((n_size, n_size), 0.3)
+    n, m = n[:ch, :cw], m[:ch, :cw]
+    col = lerp(VOID1, DEEP_VIOLET, smoothstep(0.4, 0.9, n) * 0.8)
+    col = lerp(col, VIOLET * 0.65, smoothstep(0.78, 0.98, n) * 0.4)
+    col = lerp(col, TEAL * 0.5, smoothstep(0.7, 0.95, m) * 0.4)
+    return np.pad(col, ((border, border), (border, border), (0, 0)), mode="wrap")
+
+
+def frame(rgb, alpha, x0, y0, w, h, accent=TEAL, studs=True):
+    """Astral frame: dark outer edge, silver line, violet bed, faint inner accent line, clipped corners."""
+    x1, y1 = x0 + w - 1, y0 + h - 1
+
+    def rect(i, col, k=1.0):
+        rgb[y0 + i, x0 + i:x1 - i + 1] = lerp(rgb[y0 + i, x0 + i:x1 - i + 1], col, k)
+        rgb[y1 - i, x0 + i:x1 - i + 1] = lerp(rgb[y1 - i, x0 + i:x1 - i + 1], col, k)
+        rgb[y0 + i:y1 - i + 1, x0 + i] = lerp(rgb[y0 + i:y1 - i + 1, x0 + i], col, k)
+        rgb[y0 + i:y1 - i + 1, x1 - i] = lerp(rgb[y0 + i:y1 - i + 1, x1 - i], col, k)
+
+    rect(0, OUTLINE)
+    rect(1, SILVER * 0.78)
+    rect(2, DEEP_VIOLET * 0.9)
+    rect(3, accent, 0.28)
+    # Clip the outer corners.
+    for (cx, cy) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]:
+        alpha[cy, cx] = 0.0
+    for (cx, cy, sx, sy) in [(x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)]:
+        rgb[cy + sy, cx + sx] = OUTLINE
+    if studs:
+        for (cx, cy) in [(x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x0 + 2, y1 - 2), (x1 - 2, y1 - 2)]:
+            rgb[cy, cx] = PALE_TEAL
+            for (ox, oy) in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                rgb[cy + oy, cx + ox] = lerp(rgb[cy + oy, cx + ox], SILVER, 0.8)
+
+
+def slot_well(rgb, x, y, size=18):
+    """A recessed slot: void floor, shadowed top-left, softly lit bottom-right lip."""
+    inner = rgb[y + 1:y + size - 1, x + 1:x + size - 1]
+    yy, xx = np.mgrid[0:size - 2, 0:size - 2] + 0.5
+    r = np.hypot(xx - (size - 2) / 2, yy - (size - 2) / 2) / ((size - 2) / 2)
+    floor = lerp(VOID0 * 0.8, INDIGO * 0.75, np.clip(1 - r, 0, 1) * 0.6)
+    inner[:] = floor
+    rgb[y, x:x + size - 1] = OUTLINE
+    rgb[y:y + size - 1, x] = OUTLINE
+    rgb[y + size - 1, x + 1:x + size] = LAVENDER * 0.42
+    rgb[y + 1:y + size, x + size - 1] = LAVENDER * 0.42
+    rgb[y + size - 1, x] = INDIGO
+    rgb[y, x + size - 1] = INDIGO
+
+
+def hline_ornament(rgb, x0, x1, y):
+    mid = (x0 + x1) // 2
+    for x in range(x0, x1 + 1):
+        d = abs(x - mid) / max(1, (x1 - x0) / 2)
+        k = (1 - d) ** 0.6
+        rgb[y, x] = lerp(rgb[y, x], SILVER * 0.8, k * 0.8)
+    for (ox, oy, col) in [(0, 0, PALE_TEAL), (1, 0, SILVER), (-1, 0, SILVER), (0, 1, SILVER), (0, -1, SILVER),
+                          (2, 0, LAVENDER * 0.8), (-2, 0, LAVENDER * 0.8)]:
+        rgb[y + oy, mid + ox] = col
+
+
+def container():
+    w, h = 176, 222
+    rgb = np.zeros((256, 256, 3))
+    alpha = np.zeros((256, 256))
+    rgb[:h, :w] = void_fill(w, h, 21)
+    alpha[:h, :w] = 1.0
+    # A soft astral glow behind the storage grid.
+    yy, xx = np.mgrid[0:h, 0:w]
+    glow = np.exp(-(((xx - 88) / 70.0) ** 2 + ((yy - 70) / 55.0) ** 2))
+    rgb[:h, :w] = lerp(rgb[:h, :w], VIOLET * 0.35, glow * 0.35)
+    frame(rgb, alpha, 0, 0, w, h)
+    for row in range(6):
+        for col in range(9):
+            slot_well(rgb, 7 + col * 18, 17 + row * 18)
+    for row in range(3):
+        for col in range(9):
+            slot_well(rgb, 7 + col * 18, 139 + row * 18)
+    for col in range(9):
+        slot_well(rgb, 7 + col * 18, 197)
+    hline_ornament(rgb, 64, 168, 131)
+    hline_ornament(rgb, 20, 156, 194)
+    save(to_image(rgb, alpha), "gui/container/hammerspace.png")
+
+
+def panel_sprite(name, w, h, border, seed, accent=TEAL, opacity=0.94, studs=True):
+    rgb = tiling_void(w, h, border, seed)
+    alpha = np.full((h, w), opacity)
+    frame(rgb, alpha, 0, 0, w, h, accent=accent, studs=studs)
+    alpha[0, :] = np.where(alpha[0, :] > 0, 1.0, 0.0)
+    alpha[-1, :] = np.where(alpha[-1, :] > 0, 1.0, 0.0)
+    alpha[:, 0] = np.where(alpha[:, 0] > 0, 1.0, 0.0)
+    alpha[:, -1] = np.where(alpha[:, -1] > 0, 1.0, 0.0)
+    save(to_image(rgb, alpha), "gui/sprites/astral/" + name + ".png", nine_slice(border, w, h))
+
+
+def button_sprite(name, top, bottom, edge, glow, text_bed=1.0):
+    w, h = 20, 20
+    t = np.linspace(0, 1, h)[:, None] * np.ones((1, w))
+    rgb = lerp(top, bottom, t) * text_bed
+    alpha = np.ones((h, w))
+    rgb[0, :] = OUTLINE
+    rgb[-1, :] = OUTLINE
+    rgb[:, 0] = OUTLINE
+    rgb[:, -1] = OUTLINE
+    rgb[1, 1:-1] = lerp(rgb[1, 1:-1], edge, 0.75)
+    rgb[1:-1, 1] = lerp(rgb[1:-1, 1], edge, 0.45)
+    rgb[-2, 1:-1] = lerp(rgb[-2, 1:-1], glow, 0.8)
+    rgb[1:-1, -2] = lerp(rgb[1:-1, -2], glow, 0.35)
+    for (cx, cy) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
+        alpha[cy, cx] = 0.0
+    save(to_image(rgb, alpha), "gui/sprites/astral/" + name + ".png", nine_slice(3, w, h))
+
+
+def sealed_slot():
+    size = 18
+    rgb = np.zeros((size, size, 3)) + VOID0 * 0.6
+    alpha = np.ones((size, size))
+    yy, xx = np.mgrid[0:size, 0:size]
+    hatch = ((xx + yy) % 4 == 0)
+    rgb[hatch] = DEEP_VIOLET * 0.7
+    c = (size - 1) / 2
+    d = np.abs(xx - c) + np.abs(yy - c)
+    rgb[np.abs(d - 4) < 0.6] = INDIGO * 1.6
+    rgb[0, :] = OUTLINE
+    rgb[:, 0] = OUTLINE
+    rgb[-1, :] = INDIGO
+    rgb[:, -1] = INDIGO
+    save(to_image(rgb, alpha), "gui/sprites/astral/slot_sealed.png")
+
+
+def gui():
+    container()
+    panel_sprite("panel", 64, 64, 6, 31)
+    panel_sprite("card_expanse", 96, 96, 8, 41, accent=hexc("7fb2ff"))
+    panel_sprite("card_pocket", 96, 96, 8, 51, accent=hexc("c690ff"))
+    panel_sprite("search", 24, 16, 4, 61, accent=TEAL, opacity=1.0, studs=False)
+    button_sprite("button", INDIGO * 1.15, VOID1, LAVENDER * 0.6, TEAL * 0.55)
+    button_sprite("button_highlighted", DEEP_VIOLET * 1.25, INDIGO, PALE_TEAL, TEAL)
+    button_sprite("button_disabled", VOID1 * 1.1, VOID0, INDIGO * 1.3, INDIGO, text_bed=0.9)
+    button_sprite("tab", INDIGO, VOID0, LAVENDER * 0.45, VIOLET * 0.6)
+    button_sprite("tab_selected", TEAL * 0.38, DEEP_VIOLET * 0.9, PALE_TEAL, PALE_TEAL)
+    sealed_slot()
+
+
+if __name__ == "__main__":
+    void_tile()
+    rift_crystal()
+    spatial_fold()
+    gui()

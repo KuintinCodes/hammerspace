@@ -11,7 +11,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /**
  * A small properties file at {@code config/hammerspace.properties}. Created with defaults on first launch.
  *
- * <p>On a dedicated server the gameplay values come from the server's file; {@link #POCKET_STARFIELD} only
+ * <p>On a dedicated server the gameplay values come from the server's file; {@link #POCKET_AMBIENCE} only
  * matters on the client.
  */
 public final class HammerspaceConfig {
@@ -21,8 +21,8 @@ public final class HammerspaceConfig {
     /** Seconds a crack stays open once nobody is using it. */
     public static int RIFT_IDLE_SECONDS = 20;
 
-    /** Drift faint star motes around you while inside your pocket dimension (client). */
-    public static boolean POCKET_STARFIELD = true;
+    /** Drift astral motes around you while inside your pocket dimension (client). */
+    public static boolean POCKET_AMBIENCE = true;
 
     public static void load() {
         Path file = FabricLoader.getInstance().getConfigDir().resolve("hammerspace.properties");
@@ -35,7 +35,7 @@ public final class HammerspaceConfig {
             }
         }
         REQUIRE_ATTUNEMENT = Boolean.parseBoolean(props.getProperty("requireAttunement", String.valueOf(REQUIRE_ATTUNEMENT)));
-        POCKET_STARFIELD = Boolean.parseBoolean(props.getProperty("pocketStarfield", String.valueOf(POCKET_STARFIELD)));
+        POCKET_AMBIENCE = Boolean.parseBoolean(props.getProperty("pocketAmbience", String.valueOf(POCKET_AMBIENCE)));
         try {
             RIFT_IDLE_SECONDS = Math.max(3, Integer.parseInt(props.getProperty("riftIdleSeconds", String.valueOf(RIFT_IDLE_SECONDS)).trim()));
         } catch (NumberFormatException e) {
@@ -44,7 +44,8 @@ public final class HammerspaceConfig {
 
         props.setProperty("requireAttunement", String.valueOf(REQUIRE_ATTUNEMENT));
         props.setProperty("riftIdleSeconds", String.valueOf(RIFT_IDLE_SECONDS));
-        props.setProperty("pocketStarfield", String.valueOf(POCKET_STARFIELD));
+        props.remove("pocketStarfield");
+        props.setProperty("pocketAmbience", String.valueOf(POCKET_AMBIENCE));
         try {
             Files.createDirectories(file.getParent());
             try (Writer writer = Files.newBufferedWriter(file)) {
@@ -52,7 +53,7 @@ public final class HammerspaceConfig {
                         Hammerspace
                          requireAttunement: players must use a Rift Crystal before they can tear open their hammerspace
                          riftIdleSeconds: how long a crack stays open once nobody is using it (minimum 3)
-                         pocketStarfield: drift faint star motes around you inside your pocket dimension (client only)""");
+                         pocketAmbience: drift astral motes around you inside your pocket dimension (client only)""");
             }
         } catch (IOException e) {
             Hammerspace.LOGGER.warn("Could not write {}", file, e);

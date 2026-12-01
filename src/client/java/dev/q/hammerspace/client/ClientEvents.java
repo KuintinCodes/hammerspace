@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -31,8 +32,8 @@ public final class ClientEvents {
 
         checkWalkThrough(player, level);
 
-        if (level.dimension() == PocketDimension.LEVEL && !minecraft.isPaused() && HammerspaceConfig.POCKET_STARFIELD) {
-            spawnStars(level, player);
+        if (level.dimension() == PocketDimension.LEVEL && !minecraft.isPaused() && HammerspaceConfig.POCKET_AMBIENCE) {
+            spawnAstralMotes(level, player);
         }
     }
 
@@ -77,20 +78,32 @@ public final class ClientEvents {
         }
     }
 
-    /** Faint, slow motes far around the player, so the pocket feels like open space rather than a black room. */
-    private static void spawnStars(ClientLevel level, LocalPlayer player) {
+    /**
+     * Astral motes: soft teal and lavender flecks that hang in the air around the player and drift slowly
+     * upward, plus the occasional brighter glow, so the pocket feels like a living astral plane.
+     */
+    private static void spawnAstralMotes(ClientLevel level, LocalPlayer player) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        for (int i = 0; i < 2; i++) {
-            double theta = random.nextDouble(0, Math.PI * 2);
-            double phi = Math.acos(random.nextDouble(-1.0, 1.0));
-            double distance = random.nextDouble(18.0, 48.0);
-            double x = player.getX() + distance * Math.sin(phi) * Math.cos(theta);
-            double y = player.getY() + distance * Math.cos(phi);
-            double z = player.getZ() + distance * Math.sin(phi) * Math.sin(theta);
-            level.addParticle(ParticleTypes.END_ROD, x, y, z,
-                    random.nextDouble(-0.004, 0.004), random.nextDouble(-0.004, 0.004), random.nextDouble(-0.004, 0.004));
+        for (int i = 0; i < 3; i++) {
+            double angle = random.nextDouble(0, Math.PI * 2);
+            double distance = random.nextDouble(3.0, 22.0);
+            double x = player.getX() + Math.cos(angle) * distance;
+            double z = player.getZ() + Math.sin(angle) * distance;
+            double y = PocketDimension.FLOOR_Y + 1.0 + random.nextDouble(0.0, 9.0);
+            int color = MOTE_COLORS[random.nextInt(MOTE_COLORS.length)];
+            level.addParticle(new DustParticleOptions(color, (float) random.nextDouble(0.6, 1.6)), x, y, z,
+                    0.0, random.nextDouble(0.002, 0.012), 0.0);
+        }
+        if (random.nextInt(6) == 0) {
+            double angle = random.nextDouble(0, Math.PI * 2);
+            double distance = random.nextDouble(4.0, 16.0);
+            level.addParticle(ParticleTypes.GLOW, player.getX() + Math.cos(angle) * distance,
+                    PocketDimension.FLOOR_Y + 1.0 + random.nextDouble(0.5, 6.0), player.getZ() + Math.sin(angle) * distance,
+                    random.nextDouble(-0.01, 0.01), random.nextDouble(0.005, 0.02), random.nextDouble(-0.01, 0.01));
         }
     }
+
+    private static final int[] MOTE_COLORS = {0x7FF5E6, 0xB9A2FF, 0x9BE7FF, 0xD9C8FF};
 
     private ClientEvents() {
     }

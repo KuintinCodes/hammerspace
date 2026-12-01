@@ -1,6 +1,7 @@
 package dev.q.hammerspace.client.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.q.hammerspace.Hammerspace;
 import dev.q.hammerspace.client.HammerspaceClient;
 import dev.q.hammerspace.menu.HammerSlot;
 import dev.q.hammerspace.menu.HammerspaceMenu;
@@ -21,23 +22,23 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The crack, reached into: a violet-tinted 6-row chest view with tabs along the top,
- * an inventory-management column on the left and a search field on the right.
+ * Reaching into the crack: an astral vault framed in silver, its slots sunk into drifting void, with tabs
+ * along the top, an inventory-management column on the left and a search field on the right.
  */
 public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> {
-    /** Vanilla's double-chest background, drawn with a violet tint. */
-    private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
-    private static final int TINT = 0xFFD2C0FF;
+    private static final Identifier BACKGROUND = Hammerspace.id("textures/gui/container/hammerspace.png");
+    private static final Identifier PANEL = Hammerspace.id("astral/panel");
+    private static final Identifier SEARCH_FIELD = Hammerspace.id("astral/search");
+    private static final Identifier SLOT_SEALED = Hammerspace.id("astral/slot_sealed");
 
-    private static final int PANEL_COLOR = 0xE0170E28;
-    private static final int PANEL_EDGE = 0xFF6B4FA8;
-    private static final int SEALED_FILL = 0xFF1C1230;
-    private static final int SEALED_EDGE = 0xFF3B2A5C;
-    private static final int TITLE_COLOR = 0xFF3A2466;
-    private static final int DIM_COLOR = 0xB0120A1E;
-    private static final int MATCH_COLOR = 0xFFE8C547;
+    private static final int TITLE_COLOR = 0xFFD9CCFF;
+    private static final int HEADER_COLOR = 0xFFA6FFF2;
+    private static final int STATUS_COLOR = 0xFF9C8FCC;
+    private static final int DIM_COLOR = 0xC0050310;
+    private static final int MATCH_COLOR = 0xFF7DFFEE;
 
     private static final int SIDE_WIDTH = 78;
+    private static final int SIDE_PANEL_HEIGHT = 130;
 
     private final Button[] tabs = new Button[9];
     private EditBox search;
@@ -54,10 +55,10 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
 
         for (int i = 0; i < tabs.length; i++) {
             final int page = i;
-            tabs[i] = addRenderableWidget(Button.builder(Component.literal(String.valueOf(i + 1)), b -> pressMenuButton(page))
-                    .bounds(leftPos + 3 + i * 19, topPos - 20, 18, 18)
-                    .tooltip(Tooltip.create(Component.translatable("gui.hammerspace.tab", i + 1)))
-                    .build());
+            AstralButton tab = new AstralButton(leftPos + 3 + i * 19, topPos - 20, 18, 18,
+                    Component.literal(String.valueOf(i + 1)), b -> pressMenuButton(page), true);
+            tab.setTooltip(Tooltip.create(Component.translatable("gui.hammerspace.tab", i + 1)));
+            tabs[i] = addRenderableWidget(tab);
         }
 
         int x = leftPos - SIDE_WIDTH - 6;
@@ -68,8 +69,10 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         addSideButton(x, y + 60, "quick_stack", b -> pressMenuButton(HammerspaceMenu.BTN_QUICK_STACK));
         addSideButton(x, y + 88, "upgrades", b -> openUpgrades());
 
-        search = new EditBox(font, leftPos + imageWidth + 6, topPos + 18, 96, 16,
+        search = new EditBox(font, leftPos + imageWidth + 10, topPos + 22, 88, 10,
                 Component.translatable("gui.hammerspace.search"));
+        search.setBordered(false);
+        search.setTextColor(0xFFE8F6FF);
         search.setHint(Component.translatable("gui.hammerspace.search.hint"));
         search.setMaxLength(48);
         search.setValue(query);
@@ -79,11 +82,9 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         refreshWidgets();
     }
 
-    private Button addSideButton(int x, int y, String name, Button.OnPress onPress) {
-        return addRenderableWidget(Button.builder(Component.translatable("gui.hammerspace." + name), onPress)
-                .bounds(x, y, SIDE_WIDTH, 18)
-                .tooltip(Tooltip.create(Component.translatable("gui.hammerspace." + name + ".tooltip")))
-                .build());
+    private void addSideButton(int x, int y, String name, Button.OnPress onPress) {
+        addRenderableWidget(AstralButton.create(x, y, SIDE_WIDTH, 18, Component.translatable("gui.hammerspace." + name),
+                onPress, Component.translatable("gui.hammerspace." + name + ".tooltip")));
     }
 
     private void pressMenuButton(int id) {
@@ -100,7 +101,7 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         minecraft.gui.setScreen(new UpgradeScreen());
     }
 
-    /** Tab count, path and search unlock all arrive from the server after the screen opens, so poll them. */
+    /** Tab count and search unlock arrive from the server after the screen opens, so poll them. */
     private void refreshWidgets() {
         int pages = menu.pageCount();
         int page = menu.currentPage();
@@ -132,28 +133,23 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
 
         // Side panel behind the management buttons.
-        int px0 = leftPos - SIDE_WIDTH - 10;
-        int px1 = leftPos - 2;
-        graphics.fill(px0, topPos, px1, topPos + 130, PANEL_COLOR);
-        graphics.outline(px0, topPos, px1 - px0, 130, PANEL_EDGE);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL, leftPos - SIDE_WIDTH - 10, topPos,
+                SIDE_WIDTH + 8, SIDE_PANEL_HEIGHT);
 
         // Search panel, when unlocked.
         if (search.visible) {
-            int sx0 = leftPos + imageWidth + 2;
-            graphics.fill(sx0, topPos, sx0 + 104, topPos + 40, PANEL_COLOR);
-            graphics.outline(sx0, topPos, 104, 40, PANEL_EDGE);
+            int sx = leftPos + imageWidth + 2;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL, sx, topPos, 104, 40);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SEARCH_FIELD, sx + 4, topPos + 18, 96, 16);
         }
 
         graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, leftPos, topPos, 0, 0,
-                imageWidth, imageHeight, 256, 256, TINT);
+                imageWidth, imageHeight, 256, 256, 0xFFFFFFFF);
 
         // Sealed slots: space the player has not folded open yet.
         for (Slot slot : menu.slots) {
             if (slot instanceof HammerSlot && !slot.isActive()) {
-                int x = leftPos + slot.x;
-                int y = topPos + slot.y;
-                graphics.fill(x - 1, y - 1, x + 17, y + 17, SEALED_EDGE);
-                graphics.fill(x, y, x + 16, y + 16, SEALED_FILL);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SEALED, leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18);
             }
         }
     }
@@ -165,12 +161,12 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
 
         Component status = Component.translatable("gui.hammerspace.status",
                 menu.currentPage() + 1, menu.pageCount(), menu.capacity());
-        graphics.text(font, status, imageWidth - 8 - font.width(status), titleLabelY, TITLE_COLOR, false);
+        graphics.text(font, status, imageWidth - 8 - font.width(status), titleLabelY, STATUS_COLOR, false);
 
         // Panel headers, relative to leftPos/topPos.
-        graphics.text(font, Component.translatable("gui.hammerspace.manage"), -SIDE_WIDTH - 6, 6, 0xFFCDB8FF, false);
+        graphics.text(font, Component.translatable("gui.hammerspace.manage"), -SIDE_WIDTH - 4, 7, HEADER_COLOR, false);
         if (search.visible) {
-            graphics.text(font, Component.translatable("gui.hammerspace.search"), imageWidth + 6, 6, 0xFFCDB8FF, false);
+            graphics.text(font, Component.translatable("gui.hammerspace.search"), imageWidth + 8, 7, HEADER_COLOR, false);
         }
     }
 

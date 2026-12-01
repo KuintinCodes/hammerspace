@@ -35,7 +35,7 @@ public final class ModItems {
     }
 
     private static ItemLore lore(String key) {
-        return new ItemLore(List.of(Component.translatable(key).withColor(0x9C7BD6)));
+        return new ItemLore(List.of(Component.translatable(key).withColor(0x8FE8DC)));
     }
 
     public static void init() {

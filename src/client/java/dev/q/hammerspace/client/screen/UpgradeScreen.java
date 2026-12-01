@@ -1,5 +1,6 @@
 package dev.q.hammerspace.client.screen;
 
+import dev.q.hammerspace.Hammerspace;
 import dev.q.hammerspace.data.HammerspacePath;
 import dev.q.hammerspace.data.HammerspaceStatus;
 import dev.q.hammerspace.data.HammerspaceTiers;
@@ -10,9 +11,11 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -21,14 +24,15 @@ import net.minecraft.world.item.ItemStack;
  * updates the moment the server accepts an upgrade.
  */
 public class UpgradeScreen extends Screen {
-    private static final int PANEL = 0xE0140C24;
-    private static final int EDGE = 0xFF6B4FA8;
-    private static final int EXPANSE_EDGE = 0xFF8FB8FF;
-    private static final int POCKET_EDGE = 0xFFC48BFF;
-    private static final int TEXT = 0xFFE6DAFF;
-    private static final int MUTED = 0xFFA796C8;
-    private static final int GOOD = 0xFF8BE0A4;
-    private static final int BAD = 0xFFFF8A8A;
+    private static final Identifier CARD_EXPANSE = Hammerspace.id("astral/card_expanse");
+    private static final Identifier CARD_POCKET = Hammerspace.id("astral/card_pocket");
+    private static final int EXPANSE_EDGE = 0xFF9CC4FF;
+    private static final int POCKET_EDGE = 0xFFD0A6FF;
+    private static final int TITLE = 0xFFA6FFF2;
+    private static final int TEXT = 0xFFE8E0FF;
+    private static final int MUTED = 0xFF9D93C8;
+    private static final int GOOD = 0xFF7DFFD8;
+    private static final int BAD = 0xFFFF8FA8;
 
     private static final int CARD_W = 150;
     private static final int CARD_H = 170;
@@ -58,21 +62,17 @@ public class UpgradeScreen extends Screen {
         int top = height / 2 - CARD_H / 2;
 
         if (shownStatus.path() == HammerspacePath.NONE) {
-            chooseExpanse = addRenderableWidget(Button.builder(Component.translatable("gui.hammerspace.choose_expanse"),
-                            b -> send(HammerspaceActions.ACTION_CHOOSE_EXPANSE))
-                    .bounds(cx - CARD_W - 4 + 10, top + CARD_H - 28, CARD_W - 20, 20).build());
-            choosePocket = addRenderableWidget(Button.builder(Component.translatable("gui.hammerspace.choose_pocket"),
-                            b -> send(HammerspaceActions.ACTION_CHOOSE_POCKET))
-                    .bounds(cx + 4 + 10, top + CARD_H - 28, CARD_W - 20, 20).build());
+            chooseExpanse = addRenderableWidget(AstralButton.create(cx - CARD_W - 4 + 10, top + CARD_H - 28, CARD_W - 20, 20,
+                    Component.translatable("gui.hammerspace.choose_expanse"), b -> send(HammerspaceActions.ACTION_CHOOSE_EXPANSE), null));
+            choosePocket = addRenderableWidget(AstralButton.create(cx + 4 + 10, top + CARD_H - 28, CARD_W - 20, 20,
+                    Component.translatable("gui.hammerspace.choose_pocket"), b -> send(HammerspaceActions.ACTION_CHOOSE_POCKET), null));
         } else {
-            upgradeButton = addRenderableWidget(Button.builder(Component.translatable("gui.hammerspace.fold"),
-                            b -> send(HammerspaceActions.ACTION_UPGRADE))
-                    .bounds(cx - 70, top + CARD_H - 28, 140, 20).build());
+            upgradeButton = addRenderableWidget(AstralButton.create(cx - 70, top + CARD_H - 28, 140, 20,
+                    Component.translatable("gui.hammerspace.fold"), b -> send(HammerspaceActions.ACTION_UPGRADE), null));
         }
 
-        addRenderableWidget(Button.builder(Component.translatable("gui.hammerspace.back"),
-                        b -> ClientPlayNetworking.send(ModPayloads.ReopenStorage.INSTANCE))
-                .bounds(cx - 50, top + CARD_H + 8, 100, 20).build());
+        addRenderableWidget(AstralButton.create(cx - 50, top + CARD_H + 8, 100, 20,
+                Component.translatable("gui.hammerspace.back"), b -> ClientPlayNetworking.send(ModPayloads.ReopenStorage.INSTANCE), null));
 
         updateButtons();
     }
@@ -124,7 +124,7 @@ public class UpgradeScreen extends Screen {
         int top = height / 2 - CARD_H / 2;
         HammerspaceStatus status = status();
 
-        graphics.centeredText(font, title, cx, top - 18, TEXT);
+        graphics.centeredText(font, title, cx, top - 18, TITLE);
 
         if (status.path() == HammerspacePath.NONE) {
             drawChoiceCard(graphics, cx - CARD_W - 4, top, HammerspacePath.EXPANSE, EXPANSE_EDGE);
@@ -137,8 +137,8 @@ public class UpgradeScreen extends Screen {
     }
 
     private void drawPanel(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int edge) {
-        graphics.fill(x, y, x + w, y + h, PANEL);
-        graphics.outline(x, y, w, h, edge);
+        Identifier card = edge == EXPANSE_EDGE ? CARD_EXPANSE : CARD_POCKET;
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, card, x, y, w, h);
     }
 
     private void drawChoiceCard(GuiGraphicsExtractor graphics, int x, int y, HammerspacePath path, int edge) {

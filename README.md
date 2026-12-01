@@ -60,8 +60,12 @@ screen. For a moment the view is the black of the crack you just stepped into, t
 The crack behind you stays open, so you can turn around and walk straight back out to exactly where you
 went in. Inside the pocket, **H** also opens a crack that leads back out.
 
-Your pocket is a private plot in a void dimension with the End's sky. The floor is unbreakable Void Tile;
-the walls and ceiling are invisible barriers. Place chests, build, decorate.
+Your pocket is a private plot adrift in the astral void. Overhead there are no stars: violet nebula banks
+and teal wisps drift across a deep indigo sky, a pale astral river of light arcs from horizon to horizon,
+two distant astral bodies glow through the haze, and a vast arcane sigil of rings turns slowly above you.
+Soft teal and lavender motes hang in the air and drift upward. The floor is unbreakable Void Tile,
+polished astral flagstone whose teal veins slowly breathe; the walls and ceiling are invisible barriers.
+Place chests, build, decorate.
 
 | Tier | Plot | Height | Crack slots | Cost |
 | --- | --- | --- | --- | --- |
@@ -72,10 +76,24 @@ the walls and ceiling are invisible barriers. Place chests, build, decorate.
 | 5 | 129×129 | 48 | 54 | 14 Folds, 1 Nether Star |
 
 Upgrading tears the old walls down and raises bigger ones; nothing you built moves. Plots are 2048
-blocks apart, so players never see each other's pockets. Faint drifting star motes fill the void around
-you.
+blocks apart, so players never see each other's pockets.
 
 All tier numbers and costs live in `data/HammerspaceTiers.java`.
+
+## Look
+
+Everything wears one Astral-Void palette: near-black indigo void, deep violet, lavender, ethereal teal and
+silver line work.
+
+- **Items and block** are 32×32. The Rift Crystal is animated (nebula drifting inside its facets, a sheen
+  sweeping across, an orbital ring of light), the Spatial Fold is a sheet of the void folded like a fan, and
+  Void Tile's veins pulse.
+- **GUI**: the vault is a silver-framed panel of drifting void with recessed slots. Panels, buttons, tabs,
+  the search field and the upgrade cards are nine-slice sprites, and unopened space shows as sealed slots.
+- **The crack** is pure void edged with a teal halo and a lavender rim.
+
+All textures come from `tools/astral_textures.py` (Pillow + NumPy). Edit it and run
+`python3 tools/astral_textures.py` to regenerate them.
 
 ## Config
 
@@ -83,7 +101,7 @@ All tier numbers and costs live in `data/HammerspaceTiers.java`.
 
 - `requireAttunement` (true): set false to let everyone tear cracks without a Rift Crystal.
 - `riftIdleSeconds` (20): how long a crack stays open once nobody is using it.
-- `pocketStarfield` (true): star motes inside the pocket dimension (client).
+- `pocketAmbience` (true): drifting astral motes inside the pocket dimension (client).
 
 ## Code map
 
@@ -103,6 +121,8 @@ src/client/java/dev/q/hammerspace
 ├── client/ClientEvents                 key handling, walk-through detection, star motes
 ├── client/RiftTransit                  the black between two cracks; hides the loading screen
 ├── client/render/RiftRenderer          draws the tear
+├── client/render/AstralSky             the pocket dimension's sky
+├── client/screen/AstralButton          astral-styled buttons and tabs
 ├── client/screen/                      HammerspaceScreen, UpgradeScreen
 └── mixin/client/ScreenMixin            blanks the loading screen during a walk-through
 resources/data/hammerspace/dimension*   the pocket dimension (flat void, End skybox)

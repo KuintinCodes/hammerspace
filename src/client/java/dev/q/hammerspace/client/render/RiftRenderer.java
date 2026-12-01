@@ -12,8 +12,8 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 
 /**
- * Draws a crack as a literal tear in the world: a jagged sliver of absolute black, edged by a thin cold
- * glow where light bleeds around the break, with hairline fractures splintering out into the air around it.
+ * Draws a crack as a literal tear in the world: a jagged sliver of absolute void, edged by a thin astral
+ * glow (teal halo, lavender rim) where light bleeds around the break, with hairline fractures splintering out into the air around it.
  * No texture: every piece is flat colour, so the inside reads as nothing at all.
  */
 public class RiftRenderer extends EntityRenderer<RiftEntity, RiftRenderState> {
@@ -80,9 +80,10 @@ public class RiftRenderer extends EntityRenderer<RiftEntity, RiftRenderState> {
         Plane plane = new Plane(pose, buffer, ax, az);
 
         float flicker = 0.85F + 0.15F * Mth.sin(time * 0.9F) * Mth.sin(time * 0.37F + 1.3F);
-        int halo = argb(0.16F * open * flicker, 0.72F, 0.78F, 1.0F);
-        int rim = argb(0.62F * open * flicker, 0.9F, 0.93F, 1.0F);
-        int fracture = argb(0.5F * open, 0.92F, 0.95F, 1.0F);
+        // Astral light bleeding around the break: a teal halo, a lavender-white rim, pale teal fractures.
+        int halo = argb(0.2F * open * flicker, 0.35F, 0.9F, 0.84F);
+        int rim = argb(0.66F * open * flicker, 0.86F, 0.8F, 1.0F);
+        int fracture = argb(0.55F * open, 0.7F, 1.0F, 0.95F);
         int black = 0xFF000000;
 
         float rimWidth = 0.028F;
