@@ -1,4 +1,5 @@
 {
+  "ambientocclusion": false,
   "textures": {
     "trim_h": "hammerspace:block/void_tile/trim_h",
     "trim_v": "hammerspace:block/void_tile/trim_v",
@@ -13,7 +14,7 @@
       ],
       "to": [
         16,
-        16,
+        16.4,
         16
       ],
       "faces": {
@@ -26,6 +27,15 @@
           ],
           "texture": "#trim_v",
           "cullface": "up"
+        },
+        "west": {
+          "uv": [
+            0,
+            1,
+            16,
+            2
+          ],
+          "texture": "#trim_h"
         }
       }
     }
