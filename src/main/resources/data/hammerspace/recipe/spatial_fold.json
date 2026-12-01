@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "OAO",
+    "APA",
+    "OAO"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "A": "minecraft:amethyst_shard",
+    "P": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "hammerspace:spatial_fold",
+    "count": 2
+  }
+}

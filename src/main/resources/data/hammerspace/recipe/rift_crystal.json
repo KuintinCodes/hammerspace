@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GAG",
+    "APA",
+    "GAG"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "A": "minecraft:amethyst_shard",
+    "P": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "hammerspace:rift_crystal",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "hammerspace:block/void_tile"
+    }
+  }
+}
