@@ -19,7 +19,7 @@ public class RiftCrystalItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         // The status attachment is synced to its owner, so the client can predict the outcome.
-        if (player.getData(ModAttachments.STATUS).attuned()) {
+        if (ModAttachments.status(player).attuned()) {
             if (player instanceof ServerPlayer serverPlayer) {
                 HammerspaceActions.tell(serverPlayer, "hammerspace.msg.already_attuned");
             }

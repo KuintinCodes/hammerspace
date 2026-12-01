@@ -2,10 +2,8 @@ package dev.q.hammerspace.client.screen;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.q.hammerspace.client.HammerspaceClient;
-import dev.q.hammerspace.data.HammerspacePath;
 import dev.q.hammerspace.menu.HammerSlot;
 import dev.q.hammerspace.menu.HammerspaceMenu;
-import dev.q.hammerspace.network.ModPayloads;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -21,10 +19,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
- * The crack, seen from the inside: a violet-tinted 6-row chest view with tabs along the top,
+ * The crack, reached into: a violet-tinted 6-row chest view with tabs along the top,
  * an inventory-management column on the left and a search field on the right.
  */
 public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> {
@@ -43,7 +40,6 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
     private static final int SIDE_WIDTH = 78;
 
     private final Button[] tabs = new Button[9];
-    private Button traverseButton;
     private EditBox search;
     private String query = "";
 
@@ -71,8 +67,6 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         addSideButton(x, y + 40, "deposit", b -> pressMenuButton(HammerspaceMenu.BTN_DEPOSIT));
         addSideButton(x, y + 60, "quick_stack", b -> pressMenuButton(HammerspaceMenu.BTN_QUICK_STACK));
         addSideButton(x, y + 88, "upgrades", b -> openUpgrades());
-        traverseButton = addSideButton(x, y + 108, "traverse",
-                b -> ClientPacketDistributor.sendToServer(ModPayloads.TraversePocket.INSTANCE));
 
         search = new EditBox(font, leftPos + imageWidth + 6, topPos + 18, 96, 16,
                 Component.translatable("gui.hammerspace.search"));
@@ -114,7 +108,6 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
             tabs[i].visible = pages > 1 && i < pages;
             tabs[i].active = i != page;
         }
-        traverseButton.visible = menu.path() == HammerspacePath.POCKET && menu.tier() > 0;
 
         boolean searchable = menu.searchUnlocked();
         search.visible = searchable;
@@ -141,8 +134,8 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         // Side panel behind the management buttons.
         int px0 = leftPos - SIDE_WIDTH - 10;
         int px1 = leftPos - 2;
-        graphics.fill(px0, topPos, px1, topPos + 150, PANEL_COLOR);
-        graphics.outline(px0, topPos, px1 - px0, 150, PANEL_EDGE);
+        graphics.fill(px0, topPos, px1, topPos + 130, PANEL_COLOR);
+        graphics.outline(px0, topPos, px1 - px0, 130, PANEL_EDGE);
 
         // Search panel, when unlocked.
         if (search.visible) {
@@ -225,7 +218,7 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
             // Swallow everything else so typing "e" doesn't close the screen.
             return true;
         }
-        if (HammerspaceClient.OPEN_KEY.get().isActiveAndMatches(InputConstants.getKey(event))) {
+        if (HammerspaceClient.OPEN_KEY.matches(event)) {
             onClose();
             return true;
         }

@@ -9,7 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 
 /**
  * The player's progression state. Immutable: change it with the {@code with*} helpers and
- * {@code player.setData(...)}, which also syncs it to the owning client.
+ * {@code ModAttachments.setStatus(...)}, which also syncs it to the owning client.
  *
  * @param attuned whether the player has used a Rift Crystal (or attunement is disabled in config)
  * @param path    the branch chosen at the first upgrade

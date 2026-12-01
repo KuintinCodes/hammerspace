@@ -7,13 +7,13 @@ import dev.q.hammerspace.init.ModAttachments;
 import dev.q.hammerspace.network.ModPayloads;
 import dev.q.hammerspace.server.HammerspaceActions;
 import java.util.List;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The fork in the road. At tier 0 it offers both paths side by side; afterwards it shows the next fold
@@ -44,7 +44,7 @@ public class UpgradeScreen extends Screen {
 
     private HammerspaceStatus status() {
         LocalPlayer player = minecraft == null ? null : minecraft.player;
-        return player == null ? HammerspaceStatus.DEFAULT : player.getData(ModAttachments.STATUS);
+        return player == null ? HammerspaceStatus.DEFAULT : player.getAttachedOrElse(ModAttachments.STATUS, HammerspaceStatus.DEFAULT);
     }
 
     @Override
@@ -71,14 +71,14 @@ public class UpgradeScreen extends Screen {
         }
 
         addRenderableWidget(Button.builder(Component.translatable("gui.hammerspace.back"),
-                        b -> ClientPacketDistributor.sendToServer(ModPayloads.OpenHammerspace.INSTANCE))
+                        b -> ClientPlayNetworking.send(ModPayloads.ReopenStorage.INSTANCE))
                 .bounds(cx - 50, top + CARD_H + 8, 100, 20).build());
 
         updateButtons();
     }
 
     private void send(int action) {
-        ClientPacketDistributor.sendToServer(new ModPayloads.Upgrade(action));
+        ClientPlayNetworking.send(new ModPayloads.Upgrade(action));
     }
 
     private void updateButtons() {

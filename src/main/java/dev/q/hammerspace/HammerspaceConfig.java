@@ -1,35 +1,63 @@
 package dev.q.hammerspace;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * Two config files:
- * <ul>
- *     <li>server ({@code <world>/serverconfig/hammerspace-server.toml}): gameplay rules, per world</li>
- *     <li>client ({@code config/hammerspace-client.toml}): visuals that only affect your own screen</li>
- * </ul>
+ * A small properties file at {@code config/hammerspace.properties}. Created with defaults on first launch.
+ *
+ * <p>On a dedicated server the gameplay values come from the server's file; {@link #POCKET_STARFIELD} only
+ * matters on the client.
  */
 public final class HammerspaceConfig {
-    private static final ModConfigSpec.Builder SERVER = new ModConfigSpec.Builder();
+    /** Players must use a Rift Crystal before they can tear open their hammerspace. */
+    public static boolean REQUIRE_ATTUNEMENT = true;
 
-    public static final ModConfigSpec.BooleanValue REQUIRE_ATTUNEMENT = SERVER
-            .comment("If true, players must use a Rift Crystal before they can open their hammerspace.",
-                    "If false, every player can open it from the start.")
-            .define("requireAttunement", true);
+    /** Seconds a crack stays open once nobody is using it. */
+    public static int RIFT_IDLE_SECONDS = 20;
 
-    public static final ModConfigSpec.BooleanValue CRACK_PARTICLES = SERVER
-            .comment("Show the shimmering crack in the air beside a player while their hammerspace is open.")
-            .define("crackParticles", true);
+    /** Drift faint star motes around you while inside your pocket dimension (client). */
+    public static boolean POCKET_STARFIELD = true;
 
-    public static final ModConfigSpec SERVER_SPEC = SERVER.build();
+    public static void load() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("hammerspace.properties");
+        Properties props = new Properties();
+        if (Files.exists(file)) {
+            try (Reader reader = Files.newBufferedReader(file)) {
+                props.load(reader);
+            } catch (IOException e) {
+                Hammerspace.LOGGER.warn("Could not read {}, using defaults", file, e);
+            }
+        }
+        REQUIRE_ATTUNEMENT = Boolean.parseBoolean(props.getProperty("requireAttunement", String.valueOf(REQUIRE_ATTUNEMENT)));
+        POCKET_STARFIELD = Boolean.parseBoolean(props.getProperty("pocketStarfield", String.valueOf(POCKET_STARFIELD)));
+        try {
+            RIFT_IDLE_SECONDS = Math.max(3, Integer.parseInt(props.getProperty("riftIdleSeconds", String.valueOf(RIFT_IDLE_SECONDS)).trim()));
+        } catch (NumberFormatException e) {
+            Hammerspace.LOGGER.warn("riftIdleSeconds in {} is not a number, using {}", file, RIFT_IDLE_SECONDS);
+        }
 
-    private static final ModConfigSpec.Builder CLIENT = new ModConfigSpec.Builder();
-
-    public static final ModConfigSpec.BooleanValue POCKET_STARFIELD = CLIENT
-            .comment("Drift faint star particles around you while inside your pocket dimension.")
-            .define("pocketStarfield", true);
-
-    public static final ModConfigSpec CLIENT_SPEC = CLIENT.build();
+        props.setProperty("requireAttunement", String.valueOf(REQUIRE_ATTUNEMENT));
+        props.setProperty("riftIdleSeconds", String.valueOf(RIFT_IDLE_SECONDS));
+        props.setProperty("pocketStarfield", String.valueOf(POCKET_STARFIELD));
+        try {
+            Files.createDirectories(file.getParent());
+            try (Writer writer = Files.newBufferedWriter(file)) {
+                props.store(writer, """
+                        Hammerspace
+                         requireAttunement: players must use a Rift Crystal before they can tear open their hammerspace
+                         riftIdleSeconds: how long a crack stays open once nobody is using it (minimum 3)
+                         pocketStarfield: drift faint star motes around you inside your pocket dimension (client only)""");
+            }
+        } catch (IOException e) {
+            Hammerspace.LOGGER.warn("Could not write {}", file, e);
+        }
+    }
 
     private HammerspaceConfig() {
     }

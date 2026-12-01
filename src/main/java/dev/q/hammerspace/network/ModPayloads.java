@@ -4,24 +4,25 @@ import dev.q.hammerspace.Hammerspace;
 import dev.q.hammerspace.pocket.PocketDimension;
 import dev.q.hammerspace.server.HammerspaceActions;
 import io.netty.buffer.ByteBuf;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Client-to-server requests. Everything inside the hammerspace GUI itself (tabs, sorting, depositing)
- * goes through vanilla menu buttons instead; these cover the keybinds and the upgrade screen.
+ * Client-to-server requests. Everything inside the hammerspace GUI itself (tabs, sorting, depositing) goes
+ * through vanilla menu buttons, and clicking a crack goes through vanilla entity interaction; these cover the
+ * key, walking through a crack and the upgrade screen.
  */
 public final class ModPayloads {
 
-    /** Keybind or "back" button: open (or close) the crack. */
-    public record OpenHammerspace() implements CustomPacketPayload {
-        public static final OpenHammerspace INSTANCE = new OpenHammerspace();
-        public static final Type<OpenHammerspace> TYPE = new Type<>(Hammerspace.id("open"));
-        public static final StreamCodec<ByteBuf, OpenHammerspace> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    /** The Hammerspace key: tear a crack open beside the player, or seal it again. */
+    public record ToggleRift() implements CustomPacketPayload {
+        public static final ToggleRift INSTANCE = new ToggleRift();
+        public static final Type<ToggleRift> TYPE = new Type<>(Hammerspace.id("toggle_rift"));
+        public static final StreamCodec<ByteBuf, ToggleRift> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -29,11 +30,35 @@ public final class ModPayloads {
         }
     }
 
-    /** Keybind or button: step into or out of the pocket dimension. */
-    public record TraversePocket() implements CustomPacketPayload {
-        public static final TraversePocket INSTANCE = new TraversePocket();
-        public static final Type<TraversePocket> TYPE = new Type<>(Hammerspace.id("traverse"));
-        public static final StreamCodec<ByteBuf, TraversePocket> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    /** The player just walked through the back of one of their doorway cracks. */
+    public record CrossRift(int riftId, float motionX, float motionY, float motionZ) implements CustomPacketPayload {
+        public static final Type<CrossRift> TYPE = new Type<>(Hammerspace.id("cross_rift"));
+        public static final StreamCodec<ByteBuf, CrossRift> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, CrossRift::riftId,
+                ByteBufCodecs.FLOAT, CrossRift::motionX,
+                ByteBufCodecs.FLOAT, CrossRift::motionY,
+                ByteBufCodecs.FLOAT, CrossRift::motionZ,
+                CrossRift::new);
+
+        public CrossRift(int riftId, Vec3 motion) {
+            this(riftId, (float) motion.x, (float) motion.y, (float) motion.z);
+        }
+
+        public Vec3 motion() {
+            return new Vec3(motionX, motionY, motionZ);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The upgrade screen's Back button: reach back into the crack that is still open. */
+    public record ReopenStorage() implements CustomPacketPayload {
+        public static final ReopenStorage INSTANCE = new ReopenStorage();
+        public static final Type<ReopenStorage> TYPE = new Type<>(Hammerspace.id("reopen"));
+        public static final StreamCodec<ByteBuf, ReopenStorage> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -53,26 +78,21 @@ public final class ModPayloads {
         }
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+    public static void register() {
+        PayloadTypeRegistry.serverboundPlay().register(ToggleRift.TYPE, ToggleRift.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CrossRift.TYPE, CrossRift.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ReopenStorage.TYPE, ReopenStorage.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Upgrade.TYPE, Upgrade.STREAM_CODEC);
 
-        registrar.playToServer(OpenHammerspace.TYPE, OpenHammerspace.STREAM_CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
-                HammerspaceActions.open(player);
-            }
-        });
-
-        registrar.playToServer(TraversePocket.TYPE, TraversePocket.STREAM_CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
-                PocketDimension.traverse(player);
-            }
-        });
-
-        registrar.playToServer(Upgrade.TYPE, Upgrade.STREAM_CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
-                HammerspaceActions.upgrade(player, payload.action());
-            }
-        });
+        // Fabric runs these on the server thread.
+        ServerPlayNetworking.registerGlobalReceiver(ToggleRift.TYPE,
+                (payload, context) -> HammerspaceActions.toggleRift(context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(CrossRift.TYPE,
+                (payload, context) -> PocketDimension.crossThrough(context.player(), payload.riftId(), payload.motion()));
+        ServerPlayNetworking.registerGlobalReceiver(ReopenStorage.TYPE,
+                (payload, context) -> HammerspaceActions.reopen(context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(Upgrade.TYPE,
+                (payload, context) -> HammerspaceActions.upgrade(context.player(), payload.action()));
     }
 
     private ModPayloads() {

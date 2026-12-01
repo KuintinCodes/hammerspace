@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.q.hammerspace.mixin.client",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -40,19 +40,19 @@ public final class HammerspaceTiers {
     public static List<Cost> costFor(HammerspacePath path, int targetTier) {
         return switch (path) {
             case EXPANSE -> switch (targetTier) {
-                case 1 -> List.of(cost(ModItems.SPATIAL_FOLD, 2), cost(() -> Items.AMETHYST_SHARD, 16));
-                case 2 -> List.of(cost(ModItems.SPATIAL_FOLD, 4), cost(() -> Items.DIAMOND, 8));
-                case 3 -> List.of(cost(ModItems.SPATIAL_FOLD, 6), cost(() -> Items.NETHERITE_SCRAP, 4));
-                case 4 -> List.of(cost(ModItems.SPATIAL_FOLD, 8), cost(() -> Items.SHULKER_SHELL, 4));
-                case 5 -> List.of(cost(ModItems.SPATIAL_FOLD, 12), cost(() -> Items.NETHER_STAR, 1));
+                case 1 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 2), cost(() -> Items.AMETHYST_SHARD, 16));
+                case 2 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 4), cost(() -> Items.DIAMOND, 8));
+                case 3 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 6), cost(() -> Items.NETHERITE_SCRAP, 4));
+                case 4 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 8), cost(() -> Items.SHULKER_SHELL, 4));
+                case 5 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 12), cost(() -> Items.NETHER_STAR, 1));
                 default -> List.of();
             };
             case POCKET -> switch (targetTier) {
-                case 1 -> List.of(cost(ModItems.SPATIAL_FOLD, 4), cost(() -> Items.ENDER_PEARL, 8), cost(() -> Items.CRYING_OBSIDIAN, 4));
-                case 2 -> List.of(cost(ModItems.SPATIAL_FOLD, 6), cost(() -> Items.DIAMOND, 4), cost(() -> Items.END_STONE, 16));
-                case 3 -> List.of(cost(ModItems.SPATIAL_FOLD, 8), cost(() -> Items.SHULKER_SHELL, 4), cost(() -> Items.CHORUS_FRUIT, 8));
-                case 4 -> List.of(cost(ModItems.SPATIAL_FOLD, 10), cost(() -> Items.NETHERITE_SCRAP, 4));
-                case 5 -> List.of(cost(ModItems.SPATIAL_FOLD, 14), cost(() -> Items.NETHER_STAR, 1));
+                case 1 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 4), cost(() -> Items.ENDER_PEARL, 8), cost(() -> Items.CRYING_OBSIDIAN, 4));
+                case 2 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 6), cost(() -> Items.DIAMOND, 4), cost(() -> Items.END_STONE, 16));
+                case 3 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 8), cost(() -> Items.SHULKER_SHELL, 4), cost(() -> Items.CHORUS_FRUIT, 8));
+                case 4 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 10), cost(() -> Items.NETHERITE_SCRAP, 4));
+                case 5 -> List.of(cost(() -> ModItems.SPATIAL_FOLD, 14), cost(() -> Items.NETHER_STAR, 1));
                 default -> List.of();
             };
             case NONE -> List.of();

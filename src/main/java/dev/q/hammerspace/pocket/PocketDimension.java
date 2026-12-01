@@ -5,11 +5,12 @@ import dev.q.hammerspace.data.HammerspacePath;
 import dev.q.hammerspace.data.HammerspaceStatus;
 import dev.q.hammerspace.data.HammerspaceTiers;
 import dev.q.hammerspace.data.PocketReturn;
+import dev.q.hammerspace.entity.RiftEntity;
 import dev.q.hammerspace.init.ModAttachments;
 import dev.q.hammerspace.init.ModBlocks;
+import dev.q.hammerspace.init.ModEntities;
 import dev.q.hammerspace.server.HammerspaceActions;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -17,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -74,7 +76,7 @@ public final class PocketDimension {
         BlockPos c = center(plot);
         BlockState barrier = Blocks.BARRIER.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
-        BlockState floor = ModBlocks.VOID_TILE.get().defaultBlockState();
+        BlockState floor = ModBlocks.VOID_TILE.defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int flags = Block.UPDATE_CLIENTS;
 
@@ -96,7 +98,7 @@ public final class PocketDimension {
         for (int x = -r; x <= r; x++) {
             for (int z = -r; z <= r; z++) {
                 pos.set(c.getX() + x, FLOOR_Y, c.getZ() + z);
-                if (!level.getBlockState(pos).is(ModBlocks.VOID_TILE.get())) {
+                if (!level.getBlockState(pos).is(ModBlocks.VOID_TILE)) {
                     level.setBlock(pos, floor, flags);
                 }
             }
@@ -136,17 +138,43 @@ public final class PocketDimension {
         }
     }
 
-    /** Steps into the pocket, or back out if the player is already inside. */
-    public static void traverse(ServerPlayer player) {
-        ServerLevel current = HammerspaceActions.level(player);
-        MinecraftServer server = current.getServer();
+    // ---------------------------------------------------------------------------------------------
+    // Walking through a crack
+    // ---------------------------------------------------------------------------------------------
 
-        if (current.dimension() == LEVEL) {
-            leave(player, server);
+    /** Where the crack you arrive through hangs in a plot: just behind the centre, facing into it. */
+    private static Vec3 arrivalBase(int plot) {
+        BlockPos c = center(plot);
+        return new Vec3(c.getX() + 0.5, FLOOR_Y + 1, c.getZ() + 0.5 - 2.5);
+    }
+
+    private static final float ARRIVAL_YAW = 0.0F; // front faces +Z, toward the plot centre
+
+    /**
+     * The owner's client saw them walk through a doorway crack, front to back. Checks the claim and carries
+     * them across.
+     *
+     * @param motion the player's velocity on their own client, carried through so they keep walking
+     */
+    public static void crossThrough(ServerPlayer player, int riftId, Vec3 motion) {
+        ServerLevel level = HammerspaceActions.level(player);
+        if (!(level.getEntity(riftId) instanceof RiftEntity rift) || !rift.isOwnedBy(player)
+                || !rift.kind().walkable() || rift.isClosing() || player.isSpectator() || !player.isAlive()) {
             return;
         }
+        if (player.distanceToSqr(rift.center()) > 3.0 * 3.0) {
+            return;
+        }
+        if (rift.kind() == RiftEntity.Kind.DOOR && level.dimension() != LEVEL) {
+            enter(player, rift, motion);
+        } else if (rift.kind() == RiftEntity.Kind.EXIT && level.dimension() == LEVEL) {
+            exit(player, rift, motion);
+        }
+    }
 
-        HammerspaceStatus status = player.getData(ModAttachments.STATUS);
+    private static void enter(ServerPlayer player, RiftEntity from, Vec3 motion) {
+        MinecraftServer server = HammerspaceActions.level(player).getServer();
+        HammerspaceStatus status = ModAttachments.status(player);
         if (status.path() != HammerspacePath.POCKET || status.tier() <= 0) {
             HammerspaceActions.tell(player, "hammerspace.msg.no_pocket");
             return;
@@ -164,53 +192,92 @@ public final class PocketDimension {
                 return;
             }
             status = prepared;
-            player.setData(ModAttachments.STATUS, status);
+            ModAttachments.setStatus(player, status);
             plot = status.plot();
-        } else if (!pocket.getBlockState(center(plot)).is(ModBlocks.VOID_TILE.get())) {
+        } else if (!pocket.getBlockState(center(plot)).is(ModBlocks.VOID_TILE)) {
             // The plot was never generated or was wiped (e.g. the dimension folder was deleted): rebuild it.
             build(pocket, plot, 0, status.tier());
         }
 
-        player.setData(ModAttachments.POCKET_RETURN, PocketReturn.of(player));
-        riftEffect(current, player.position());
-        player.closeContainer();
+        ModAttachments.setPocketReturn(player, PocketReturn.of(from));
 
-        BlockPos c = center(plot);
-        Vec3 arrival = new Vec3(c.getX() + 0.5, FLOOR_Y + 1, c.getZ() + 0.5);
-        player.teleport(new TeleportTransition(pocket, arrival, Vec3.ZERO, player.getYRot(), 0.0F,
+        // The crack on the far side is already open, so the player steps straight out of it.
+        Vec3 base = arrivalBase(plot);
+        pocket.getChunk(BlockPos.containing(base));
+        RiftEntity exit = RiftEntity.create(ModEntities.RIFT, pocket, player, RiftEntity.Kind.EXIT, base, ARRIVAL_YAW, true);
+        exit.setAnchor(true);
+        pocket.addFreshEntity(exit);
+
+        carryAcross(player, from.position(), from.getYRot(), pocket, base, ARRIVAL_YAW, RiftEntity.Kind.EXIT, motion);
+        HammerspaceActions.setActiveRift(player, exit);
+    }
+
+    private static void exit(ServerPlayer player, RiftEntity from, Vec3 motion) {
+        MinecraftServer server = HammerspaceActions.level(player).getServer();
+        PocketReturn back = ModAttachments.pocketReturn(player);
+        ServerLevel target = back.valid() ? server.getLevel(back.dimension()) : null;
+        if (target == null || target.dimension() == LEVEL) {
+            ejectHome(player, server);
+            return;
+        }
+
+        // Reopen the crack the player came in through, in exactly the same place.
+        target.getChunk(BlockPos.containing(back.position()));
+        RiftEntity door = RiftEntity.create(ModEntities.RIFT, target, player, RiftEntity.Kind.DOOR, back.position(), back.yRot(), true);
+        target.addFreshEntity(door);
+
+        carryAcross(player, from.position(), from.getYRot(), target, back.position(), back.yRot(), RiftEntity.Kind.DOOR, motion);
+        ModAttachments.setPocketReturn(player, PocketReturn.NONE);
+        HammerspaceActions.setActiveRift(player, door);
+    }
+
+    /**
+     * Moves the player from just behind one crack to just in front of another, like walking through a
+     * doorway: same spot in the opening, same height, same speed, and the same heading relative to the crack.
+     * Nothing about the player's view jumps except what lies beyond.
+     */
+    private static void carryAcross(ServerPlayer player, Vec3 fromBase, float fromYaw, ServerLevel to,
+                                    Vec3 toBase, float toYaw, RiftEntity.Kind toKind, Vec3 motion) {
+        Vec3 fromFront = RiftEntity.frontNormal(fromYaw);
+        Vec3 fromAcross = RiftEntity.across(fromYaw);
+        Vec3 toFront = RiftEntity.frontNormal(toYaw);
+        Vec3 toAcross = RiftEntity.across(toYaw);
+
+        Vec3 rel = player.position().subtract(fromBase);
+        double u = Mth.clamp(rel.dot(fromAcross), -toKind.halfWidth * 0.8, toKind.halfWidth * 0.8);
+        double v = Mth.clamp(rel.y, 0.0, Math.max(0.0, toKind.height - 1.85));
+        double depth = Math.max(-rel.dot(fromFront), 0.05); // how far past the plane the player already is
+
+        // Entering the back of one crack means leaving the front of the other: a half turn about the vertical.
+        Vec3 arrival = toBase.add(toAcross.scale(-u)).add(0.0, v, 0.0).add(toFront.scale(depth));
+
+        if (motion.lengthSqr() > 4.0) {
+            motion = motion.normalize().scale(2.0);
+        }
+        Vec3 velocity = toAcross.scale(-motion.dot(fromAcross))
+                .add(toFront.scale(-motion.dot(fromFront)))
+                .add(0.0, motion.y, 0.0);
+        float yaw = Mth.wrapDegrees(player.getYRot() + (toYaw - fromYaw + 180.0F));
+
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
+        player.teleport(new TeleportTransition(to, arrival, velocity, yaw, player.getXRot(), TeleportTransition.DO_NOTHING));
+        player.resetFallDistance();
+        to.playSound((Player) null, arrival.x, arrival.y + 1.0, arrival.z,
+                SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.7F, 0.5F);
+    }
+
+    /** Fallback when there is no crack to walk back out of: drop the player at the overworld's centre. */
+    private static void ejectHome(ServerPlayer player, MinecraftServer server) {
+        ServerLevel target = server.overworld();
+        int y = target.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0);
+        Vec3 position = new Vec3(0.5, y + 1, 0.5);
+        player.closeContainer();
+        player.teleport(new TeleportTransition(target, position, Vec3.ZERO, player.getYRot(), player.getXRot(),
                 TeleportTransition.DO_NOTHING));
         player.resetFallDistance();
-        riftEffect(pocket, arrival);
-        HammerspaceActions.tell(player, "hammerspace.msg.entered_pocket");
-    }
-
-    private static void leave(ServerPlayer player, MinecraftServer server) {
-        PocketReturn back = player.getData(ModAttachments.POCKET_RETURN);
-        ServerLevel target = back.valid() ? server.getLevel(back.dimension()) : null;
-        Vec3 position;
-        float yRot = player.getYRot();
-        float xRot = player.getXRot();
-        if (target != null && target.dimension() != LEVEL) {
-            position = back.position();
-            yRot = back.yRot();
-            xRot = back.xRot();
-        } else {
-            target = server.overworld();
-            int y = target.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0);
-            position = new Vec3(0.5, y + 1, 0.5);
-        }
-        riftEffect(HammerspaceActions.level(player), player.position());
-        player.closeContainer();
-        player.teleport(new TeleportTransition(target, position, Vec3.ZERO, yRot, xRot, TeleportTransition.DO_NOTHING));
-        player.resetFallDistance();
-        player.setData(ModAttachments.POCKET_RETURN, PocketReturn.NONE);
-        riftEffect(target, position);
-    }
-
-    private static void riftEffect(ServerLevel level, Vec3 at) {
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1.0, at.z, 60, 0.3, 0.9, 0.3, 0.12);
-        level.sendParticles(ParticleTypes.PORTAL, at.x, at.y + 1.0, at.z, 40, 0.4, 0.9, 0.4, 0.6);
-        level.playSound((Player) null, at.x, at.y, at.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 0.7F);
+        ModAttachments.setPocketReturn(player, PocketReturn.NONE);
     }
 
     /**
@@ -222,10 +289,10 @@ public final class PocketDimension {
         if (level.dimension() != LEVEL || player.isSpectator()) {
             return;
         }
-        HammerspaceStatus status = player.getData(ModAttachments.STATUS);
+        HammerspaceStatus status = ModAttachments.status(player);
         if (status.path() != HammerspacePath.POCKET || status.plot() < 0) {
             // Somebody without a pocket ended up here. Send them home.
-            leave(player, level.getServer());
+            ejectHome(player, level.getServer());
             return;
         }
         BlockPos c = center(status.plot());

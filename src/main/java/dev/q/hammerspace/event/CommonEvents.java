@@ -1,20 +1,22 @@
 package dev.q.hammerspace.event;
 
-import dev.q.hammerspace.menu.HammerspaceMenu;
 import dev.q.hammerspace.pocket.PocketDimension;
+import java.util.List;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 public final class CommonEvents {
 
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(CommonEvents::onServerTick);
+    }
+
+    private static void onServerTick(MinecraftServer server) {
+        if (server.getTickCount() % 10 != 0) {
             return;
         }
-        if (player.containerMenu instanceof HammerspaceMenu menu) {
-            menu.serverTick(player);
-        }
-        if (player.tickCount % 10 == 0) {
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             PocketDimension.tick(player);
         }
     }

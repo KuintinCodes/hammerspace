@@ -5,46 +5,43 @@ import dev.q.hammerspace.event.CommonEvents;
 import dev.q.hammerspace.init.ModAttachments;
 import dev.q.hammerspace.init.ModBlocks;
 import dev.q.hammerspace.init.ModCreativeTabs;
+import dev.q.hammerspace.init.ModEntities;
 import dev.q.hammerspace.init.ModItems;
 import dev.q.hammerspace.init.ModMenus;
 import dev.q.hammerspace.network.ModPayloads;
+import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 
 /**
- * Hammerspace: a crack in space that opens right beside the player and works like a chest.
+ * Hammerspace: a crack in reality that tears open right beside the player.
  *
- * <p>Progression has two branches once the crack is attuned:
+ * <p>Press the Hammerspace key and a jagged black tear splits the air next to you. Click it to reach in
+ * and it works like a chest. Once attuned, progression has two branches:
  * <ul>
  *     <li><b>Expanse</b> keeps everything in a single GUI and folds more space into it:
  *     more tabs, more slots, search, sorting and depositing.</li>
- *     <li><b>Pocket</b> tears the crack open into a private void dimension attached to the player,
- *     where they can place chests and build. It grows with each upgrade.</li>
+ *     <li><b>Pocket</b> tears the crack wide enough to walk through, straight into a private void
+ *     dimension, with no loading screen. It grows with each upgrade.</li>
  * </ul>
  */
-@Mod(Hammerspace.MODID)
-public final class Hammerspace {
+public final class Hammerspace implements ModInitializer {
     public static final String MODID = "hammerspace";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public Hammerspace(IEventBus modBus, ModContainer container) {
-        ModBlocks.BLOCKS.register(modBus);
-        ModItems.ITEMS.register(modBus);
-        ModMenus.MENUS.register(modBus);
-        ModAttachments.ATTACHMENT_TYPES.register(modBus);
-        ModCreativeTabs.TABS.register(modBus);
+    @Override
+    public void onInitialize() {
+        HammerspaceConfig.load();
 
-        modBus.addListener(ModPayloads::register);
+        ModBlocks.init();
+        ModItems.init();
+        ModEntities.init();
+        ModMenus.init();
+        ModAttachments.init();
+        ModCreativeTabs.init();
 
-        NeoForge.EVENT_BUS.addListener(CommonEvents::onPlayerTick);
-
-        container.registerConfig(ModConfig.Type.SYNCED, HammerspaceConfig.SERVER_SPEC);
-        container.registerConfig(ModConfig.Type.CLIENT, HammerspaceConfig.CLIENT_SPEC);
+        ModPayloads.register();
+        CommonEvents.register();
     }
 
     public static Identifier id(String path) {
