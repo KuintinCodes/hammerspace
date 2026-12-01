@@ -29,7 +29,7 @@ public final class HammerspaceClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.RIFT, RiftRenderer::new);
         MenuScreens.register(ModMenus.HAMMERSPACE, HammerspaceScreen::new);
         ClientTickEvents.END_CLIENT_TICK.register(ClientEvents::onClientTick);
-        LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register(AstralSky::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(AstralSky::render);
         HudElementRegistry.addFirst(Hammerspace.id("rift_veil"), RiftTransit::extractVeil);
     }
 }

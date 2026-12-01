@@ -482,8 +482,177 @@ def gui():
     sealed_slot()
 
 
+# --- pocket dimension sky (cube map) ---------------------------------------------------------------------
+# Face layout in the 3x2 atlas:  [+X, -X, +Y] / [-Y, +Z, -Z].  AstralSky.java uses the same mapping.
+def face_dirs(face, a, b):
+    one = np.ones_like(a)
+    if face == 0:
+        return one, -b, -a
+    if face == 1:
+        return -one, -b, a
+    if face == 2:
+        return a, one, b
+    if face == 3:
+        return a, -one, -b
+    if face == 4:
+        return a, -b, one
+    return -a, -b, -one
+
+
+def _hash3(x, y, z):
+    h = (x * 374761393 + y * 668265263 + z * 1274126177) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    h ^= h >> 16
+    return (h & 0xFFFFFF) / float(0xFFFFFF)
+
+
+def noise3(x, y, z):
+    xi, yi, zi = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64), np.floor(z).astype(np.int64)
+    xf, yf, zf = x - xi, y - yi, z - zi
+    u, v, w = (t * t * (3 - 2 * t) for t in (xf, yf, zf))
+    xi &= 0xFFFFFFFF
+    yi &= 0xFFFFFFFF
+    zi &= 0xFFFFFFFF
+    x1, y1, z1 = (xi + 1) & 0xFFFFFFFF, (yi + 1) & 0xFFFFFFFF, (zi + 1) & 0xFFFFFFFF
+    def L(t, a, b):
+        return a + (b - a) * t
+    x00 = L(u, _hash3(xi, yi, zi), _hash3(x1, yi, zi))
+    x10 = L(u, _hash3(xi, y1, zi), _hash3(x1, y1, zi))
+    x01 = L(u, _hash3(xi, yi, z1), _hash3(x1, yi, z1))
+    x11 = L(u, _hash3(xi, y1, z1), _hash3(x1, y1, z1))
+    return L(w, L(v, x00, x10), L(v, x01, x11))
+
+
+def fbm3(x, y, z, octaves=5):
+    total = np.zeros_like(x)
+    amp, norm = 0.5, 0.0
+    for _ in range(octaves):
+        total += noise3(x, y, z) * amp
+        norm += amp
+        x, y, z = x * 2.03, y * 2.03, z * 2.03
+        amp *= 0.5
+    return total / norm
+
+
+def sky_color(x, y, z):
+    ZEN, HOR, NAD = hexc("05030e"), hexc("1b1442"), hexc("0a1a2a")
+    NEB, HOT, WISP = hexc("4a2a9a"), hexc("a77bf5"), hexc("2fb8ae")
+    RIV = hexc("c8f4ff")
+    up = np.clip(y, 0, 1) ** 0.55
+    down = np.clip(-y, 0, 1) ** 0.7
+    col = np.where((y >= 0)[..., None], lerp(HOR, ZEN, up), lerp(HOR, NAD, down))
+
+    def bl(c, target, k):
+        return c + (target - c) * np.clip(k, 0, 1)[..., None]
+
+    # Domain-warped nebula: soft banks with fine filaments running through them.
+    wx = fbm3(x * 1.3 + 11, y * 1.3, z * 1.3, 4)
+    wy = fbm3(x * 1.3, y * 1.3 + 23, z * 1.3, 4)
+    wz = fbm3(x * 1.3, y * 1.3, z * 1.3 + 37, 4)
+    px, py, pz = x * 1.6 + (wx - 0.5) * 1.4, y * 1.6 + (wy - 0.5) * 1.4, z * 1.6 + (wz - 0.5) * 1.4
+    n = fbm3(px + 3.1, py, pz - 1.7, 6)
+    col = bl(col, NEB, smoothstep(0.42, 0.78, n) * 0.8)
+    col = bl(col, HOT, smoothstep(0.64, 0.9, n) * 0.5)
+    fil = 1.0 - np.abs(fbm3(px * 3.0, py * 3.0 + 5, pz * 3.0, 5) - 0.5) * 2.0
+    col = bl(col, HOT * 1.05, smoothstep(0.92, 0.995, fil) * smoothstep(0.5, 0.75, n) * 0.18)
+
+    w = fbm3(px * 1.15 - 5, py * 1.15 + 2, pz * 1.15 + 4, 6)
+    col = bl(col, WISP, smoothstep(0.58, 0.84, w) * 0.5)
+    wfil = 1.0 - np.abs(fbm3(px * 4.0 + 9, py * 4.0, pz * 4.0 - 2, 4) - 0.5) * 2.0
+    col = bl(col, PALE_TEAL, smoothstep(0.95, 0.998, wfil) * smoothstep(0.6, 0.85, w) * 0.15)
+
+    # The astral river, threaded with brighter strands.
+    nx, ny, nz = 0.32, 0.82, 0.47
+    along = np.abs(x * nx + y * ny + z * nz)
+    width = 0.06 + 0.09 * fbm3(x * 2.2 + 7, y * 2.2, z * 2.2 - 3, 4)
+    river = np.exp(-(along / width) ** 2)
+    breakup = smoothstep(0.3, 0.75, fbm3(x * 2.5, y * 2.5 + 9, z * 2.5, 5))
+    strands = 0.6 + 0.4 * smoothstep(0.4, 0.9, fbm3(x * 9, y * 9, z * 9, 3))
+    col = bl(col, RIV, river * breakup * strands * 0.75)
+
+    # Two distant astral bodies: haloed glows with a faint ring each.
+    for (bx, by, bz, c, size) in [(-0.55, 0.45, 0.70, hexc("d7b8ff"), 0.11), (0.62, 0.25, -0.74, hexc("9ffff0"), 0.075)]:
+        ln = math.sqrt(bx * bx + by * by + bz * bz)
+        ang = np.arccos(np.clip((x * bx + y * by + z * bz) / ln, -1, 1))
+        col = bl(col, c, np.exp(-(ang / (size * 3.2)) ** 2) * 0.35)
+        col = bl(col, c, smoothstep(size * 1.05, size * 0.55, ang) * 0.9)
+        col = bl(col, np.array([1.0, 1.0, 1.0]), smoothstep(size * 0.5, 0.0, ang) * 0.6)
+        col = bl(col, c, np.exp(-((ang - size * 1.9) / (size * 0.08)) ** 2) * 0.35)
+
+    # A faint halo ring around the horizon, tilted.
+    tilt = math.radians(11)
+    hn = np.array([math.sin(tilt), math.cos(tilt), 0.0])
+    hd = np.abs(x * hn[0] + y * hn[1] + z * hn[2])
+    col = bl(col, hexc("bfb3ff"), np.exp(-(hd / 0.005) ** 2) * 0.14)
+    return col
+
+
+def sigil(a, b):
+    """Crisp arcane rings, ticks, a diamond and eight markers, in the zenith face's own (gnomonic) coordinates."""
+    r = np.hypot(a, b)
+    out = np.zeros_like(a)
+    px = 2.0 / 1024  # about one texel at 1024px faces
+
+    def line(d, width):
+        return smoothstep(width + px, width - px, d)
+
+    R = 0.42
+    out = np.maximum(out, line(np.abs(r - R), 0.004) * 0.75)
+    out = np.maximum(out, line(np.abs(r - R * 0.9), 0.0022) * 0.55)
+    out = np.maximum(out, line(np.abs(r - R * 0.42), 0.003) * 0.7)
+    ang = np.arctan2(b, a)
+    for t in range(12):
+        ta = 2 * math.pi * t / 12
+        length = 0.16 if t % 3 == 0 else 0.08
+        d_ang = np.abs((ang - ta + math.pi) % (2 * math.pi) - math.pi) * r
+        inside = (r < R * 0.9) & (r > R * (0.9 - length))
+        out = np.maximum(out, line(d_ang, 0.0025) * inside * 0.7)
+    # A four-pointed diamond inside the rings, and eight small markers on the middle ring.
+    pts = [(math.cos(k * math.pi / 2) * R * 0.86, math.sin(k * math.pi / 2) * R * 0.86) for k in range(4)]
+    for k in range(4):
+        (x0, y0), (x1, y1) = pts[k], pts[(k + 1) % 4]
+        dx, dy = x1 - x0, y1 - y0
+        ll = dx * dx + dy * dy
+        t = np.clip(((a - x0) * dx + (b - y0) * dy) / ll, 0, 1)
+        d = np.hypot(a - (x0 + t * dx), b - (y0 + t * dy))
+        out = np.maximum(out, line(d, 0.0018) * 0.5)
+    for k in range(8):
+        ma = 2 * math.pi * (k + 0.5) / 8
+        mx, my = math.cos(ma) * R * 0.66, math.sin(ma) * R * 0.66
+        out = np.maximum(out, smoothstep(0.009, 0.006, np.hypot(a - mx, b - my)) * 0.65)
+    return out
+
+
+def astral_sky(face=1024):
+    atlas = np.zeros((face * 2, face * 3, 3))
+    coords = (np.arange(face) + 0.5) / face * 2 - 1
+    b, a = np.meshgrid(coords, coords, indexing="ij")
+    for f in range(6):
+        x, y, z = face_dirs(f, a, b)
+        ln = np.sqrt(x * x + y * y + z * z)
+        x, y, z = x / ln, y / ln, z / ln
+        col = sky_color(x, y, z)
+        if f == 2:
+            glow = sigil(a, b)
+            col = col + (hexc("8ffff0") - col) * (glow * 0.5)[..., None]
+        # A whisper of grain so large smooth areas don't band.
+        rng = np.random.default_rng(100 + f)
+        col = col + (rng.random(col.shape[:2])[..., None] - 0.5) * (1.5 / 255)
+        row, colm = divmod(f, 3)
+        atlas[row * face:(row + 1) * face, colm * face:(colm + 1) * face] = col
+    img = to_image(atlas).convert("RGB")
+    path = os.path.join(ROOT, "environment", "astral_sky.png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, optimize=True)
+    with open(path + ".mcmeta", "w") as fh:
+        json.dump({"texture": {"blur": True, "clamp": True}}, fh, indent=2)
+        fh.write("\n")
+    print("wrote", path, os.path.getsize(path) // 1024, "KiB")
+
+
 if __name__ == "__main__":
     void_tile()
     rift_crystal()
     spatial_fold()
     gui()
+    astral_sky()
