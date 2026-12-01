@@ -11,9 +11,12 @@
   "infiniburn": "#minecraft:infiniburn_end",
   "monster_spawn_light_level": 0,
   "monster_spawn_block_light_limit": 0,
-  "skybox": "end",
+  "skybox": "none",
   "cardinal_light": "default",
   "attributes": {
-    "minecraft:visual/fog_color": "#0d0a26"
+    "minecraft:visual/fog_color": "#0d0a26",
+    "minecraft:visual/sky_color": "#0d0a26",
+    "minecraft:visual/fog_start_distance": 384.0,
+    "minecraft:visual/fog_end_distance": 512.0
   }
 }
