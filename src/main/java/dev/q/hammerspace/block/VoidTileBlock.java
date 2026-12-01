@@ -1,6 +1,5 @@
 package dev.q.hammerspace.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,8 +25,6 @@ import org.jspecify.annotations.Nullable;
  * drawn only along edges that have none, so a floor is framed around its outline and nowhere else.
  */
 public class VoidTileBlock extends Block {
-    public static final MapCodec<VoidTileBlock> CODEC = simpleCodec(VoidTileBlock::new);
-
     public static final IntegerProperty U = IntegerProperty.create("u", 0, 3);
     public static final IntegerProperty V = IntegerProperty.create("v", 0, 3);
     public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
@@ -40,11 +37,6 @@ public class VoidTileBlock extends Block {
         registerDefaultState(stateDefinition.any()
                 .setValue(U, 0).setValue(V, 0)
                 .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false).setValue(WEST, false));
-    }
-
-    @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
     }
 
     @Override
