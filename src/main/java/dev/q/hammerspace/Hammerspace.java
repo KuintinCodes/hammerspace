@@ -43,7 +43,7 @@ public final class Hammerspace {
 
         NeoForge.EVENT_BUS.addListener(CommonEvents::onPlayerTick);
 
-        container.registerConfig(ModConfig.Type.SERVER, HammerspaceConfig.SERVER_SPEC);
+        container.registerConfig(ModConfig.Type.SYNCED, HammerspaceConfig.SERVER_SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, HammerspaceConfig.CLIENT_SPEC);
     }
 
