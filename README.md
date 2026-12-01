@@ -62,7 +62,8 @@ went in. Inside the pocket, **H** also opens a crack that leads back out.
 
 Your pocket is a private plot adrift in the astral void. Overhead there are no stars: violet nebula banks
 and teal wisps drift across a deep indigo sky, a pale astral river of light arcs from horizon to horizon,
-two distant astral bodies glow through the haze, and a vast arcane sigil of rings turns slowly above you.
+two distant astral bodies glow through the haze, and a vast arcane sigil of rings hangs directly overhead.
+The whole sky turns very slowly.
 Soft teal and lavender motes hang in the air and drift upward. The floor is unbreakable Void Tile,
 polished astral flagstone whose teal veins slowly breathe; the walls and ceiling are invisible barriers.
 Place chests, build, decorate.
@@ -90,10 +91,11 @@ silver line work.
   Void Tile's veins pulse.
 - **GUI**: the vault is a silver-framed panel of drifting void with recessed slots. Panels, buttons, tabs,
   the search field and the upgrade cards are nine-slice sprites, and unopened space shows as sealed slots.
+- **The pocket sky** is a 6×1024px cube map, smoothly filtered, drawn unlit around the camera.
 - **The crack** is pure void edged with a teal halo and a lavender rim.
 
-All textures come from `tools/astral_textures.py` (Pillow + NumPy). Edit it and run
-`python3 tools/astral_textures.py` to regenerate them.
+All textures, the sky included, come from `tools/astral_textures.py` (Pillow + NumPy). Edit it and run
+`python3 tools/astral_textures.py` to regenerate them (the sky takes about a minute).
 
 ## Config
 
