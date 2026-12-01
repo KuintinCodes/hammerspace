@@ -1,31 +1,34 @@
 # Hammerspace
 
-A NeoForge mod for **Minecraft 26.3** (NeoForge `26.3.0.76`, Java 25).
+A **Fabric** mod for **Minecraft 26.3** (Fabric Loader 0.20.1, Fabric API 0.167.0+26.3, Java 25).
 
-Press a key and a crack splits open in the air beside you. Reach in and it works like a chest. Then
-choose what the crack becomes: fold it inward into a vast, tabbed vault, or tear it open into a
-starlit pocket dimension that follows you everywhere.
+Press a key and reality cracks open beside you: a jagged tear of pure black hanging in the air, with
+cold light bleeding around its edges and hairline fractures splintering out from it. Click the crack and
+reach in, and it works like a chest. Then choose what the crack becomes: fold it inward into a vast,
+tabbed vault, or tear it wide enough to walk through into a pocket dimension.
 
 ## Getting started
 
 1. Install a **Java 25 JDK**.
-2. Open this folder in IntelliJ IDEA (2025.2+) or Eclipse (2025-12+) as a Gradle project, or run
-   `./gradlew runClient` from a terminal. The first run downloads Minecraft and NeoForge.
-3. `./gradlew build` puts the mod jar in `build/libs/`.
+2. Open this folder in IntelliJ IDEA as a Gradle project, or run `./gradlew runClient` from a terminal.
+   The first run downloads Minecraft and Fabric.
+3. `./gradlew build` puts the mod jar in `build/libs/`. Install it with Fabric API.
 
-To move to a newer NeoForge 26.3 build, change `neo_version` in `gradle.properties`
-(latest builds: https://projects.neoforged.net/neoforged/neoforge).
+Every push also builds the jar on GitHub Actions (`.github/workflows/build.yml`).
 
 ## How it plays
 
 | Step | What happens |
 | --- | --- |
 | Craft a **Rift Crystal** (gold, amethyst, ender pearl) and use it | You are attuned. The crystal shatters. |
-| Press **H** | A jagged seam of portal light opens beside you and a 27-slot hammerspace appears. Press H again (or Esc) to close it. |
+| Press **H** | A crack tears open in the air beside you. |
+| **Click the crack** (either button) | You reach in and your hammerspace opens: 27 slots to start. |
+| Press **H** again | The crack seals. It also seals by itself if you walk away or leave it alone for 20 seconds. |
 | Craft **Spatial Folds** (obsidian, amethyst, ender pearl → 2) | The upgrade material for both paths. |
 | Click **Upgrades** in the hammerspace | Choose one path. This choice is permanent. |
 
-Your hammerspace survives death. It is a fold in space, not a backpack.
+The crack is a real thing in the world: other players can see it, but only its owner can reach into it.
+You have to stay within reach while the window is open. Your hammerspace survives death.
 
 ### Path 1: Expanse (fold inward)
 
@@ -47,9 +50,18 @@ and shift-click, which fills the open tab first and then spills into the others.
 
 ### Path 2: Pocket Dimension (tear open)
 
-You get a private plot in a void dimension with the End's sky. The floor is unbreakable Void Tile,
-the walls and ceiling are invisible barriers. Place chests, build, decorate. Press **J** (or the
-**Enter Pocket** button) to step in; press it again to return exactly where you left.
+Choosing this path tears your crack wide enough to walk through. From then on, pressing **H** opens a
+doorway-sized crack in front of you. **Click it** to use it as storage, or **walk into it** to step into
+your pocket dimension.
+
+Walking through is seamless, like a doorway: you come out of a matching crack on the other side at the
+same point in the opening, facing the same way relative to it and still moving. There is no loading
+screen. For a moment the view is the black of the crack you just stepped into, then you are through.
+The crack behind you stays open, so you can turn around and walk straight back out to exactly where you
+went in. Inside the pocket, **H** also opens a crack that leads back out.
+
+Your pocket is a private plot in a void dimension with the End's sky. The floor is unbreakable Void Tile;
+the walls and ceiling are invisible barriers. Place chests, build, decorate.
 
 | Tier | Plot | Height | Crack slots | Cost |
 | --- | --- | --- | --- | --- |
@@ -60,51 +72,46 @@ the walls and ceiling are invisible barriers. Place chests, build, decorate. Pre
 | 5 | 129×129 | 48 | 54 | 14 Folds, 1 Nether Star |
 
 Upgrading tears the old walls down and raises bigger ones; nothing you built moves. Plots are 2048
-blocks apart, so players never see each other's pockets. Faint drifting star motes fill the void
-around you (client config).
+blocks apart, so players never see each other's pockets. Faint drifting star motes fill the void around
+you.
 
 All tier numbers and costs live in `data/HammerspaceTiers.java`.
 
 ## Config
 
-`config/hammerspace-common.toml`
+`config/hammerspace.properties`, created on first launch:
 
-- `requireAttunement` (true): set false to let everyone open their hammerspace without a Rift Crystal.
-- `crackParticles` (true): the visible crack while the GUI is open.
-- `pocketStarfield` (true): star motes inside the pocket dimension.
+- `requireAttunement` (true): set false to let everyone tear cracks without a Rift Crystal.
+- `riftIdleSeconds` (20): how long a crack stays open once nobody is using it.
+- `pocketStarfield` (true): star motes inside the pocket dimension (client).
 
 ## Code map
 
 ```
-dev.q.hammerspace
-├── Hammerspace / HammerspaceConfig        mod entry point, config
-├── init/                                  blocks, items, menu type, attachments, creative tab
-├── data/                                  status (synced), storage (codec), tiers & costs, return point
-├── menu/                                  HammerspaceMenu (pages, buttons, crack particles), slots
-├── server/HammerspaceActions              attune, open, choose path, upgrade
-├── pocket/                                pocket dimension: plots, building, traversal, bounds
-├── network/ModPayloads                    open / traverse / upgrade packets
-├── event/CommonEvents                     per-player tick
-└── client/                                keybinds, star motes, HammerspaceScreen, UpgradeScreen
-resources/data/hammerspace/dimension*      the pocket dimension (flat void, End skybox)
+src/main/java/dev/q/hammerspace
+├── Hammerspace / HammerspaceConfig     mod entry point, config file
+├── entity/RiftEntity                   the crack: kinds, geometry, opening/closing, clicking
+├── init/                               blocks, items, entity, menu type, attachments, creative tab
+├── data/                               status (synced), storage, tiers & costs, return crack
+├── menu/                               HammerspaceMenu (pages, buttons), slots
+├── server/HammerspaceActions           attune, tear/seal cracks, reach in, choose path, upgrade
+├── pocket/                             pocket dimension: plots, building, walking through, bounds
+├── network/ModPayloads                 key / walk-through / reopen / upgrade packets
+└── event/CommonEvents                  server tick
+src/client/java/dev/q/hammerspace
+├── client/HammerspaceClient            key, renderer, screen, HUD registration
+├── client/ClientEvents                 key handling, walk-through detection, star motes
+├── client/RiftTransit                  the black between two cracks; hides the loading screen
+├── client/render/RiftRenderer          draws the tear
+├── client/screen/                      HammerspaceScreen, UpgradeScreen
+└── mixin/client/ScreenMixin            blanks the loading screen during a walk-through
+resources/data/hammerspace/dimension*   the pocket dimension (flat void, End skybox)
 ```
 
-## Build status
+## About the walk-through
 
-This project was written against the NeoForge 26.3 documentation, porting primers and MDK, but it
-has **not been compiled yet**: the environment it was written in could not reach NeoForge's maven.
-Minecraft's API moved a lot between 1.21.1 and 26.3, so expect a handful of small compile fixes on
-the first build. The spots most likely to need one:
-
-- `HammerspaceScreen` / `UpgradeScreen`: method names on `GuiGraphicsExtractor` (`text`,
-  `centeredText`, `textWithWordWrap`, `outline`, `blit` with a tint), and the `KeyEvent` /
-  `MouseButtonEvent` accessors (`key()`, `x()`, `y()`).
-- `HammerspaceClient`: the 3-argument `KeyMapping` constructor with `InputConstants.KEY_H` (26.3
-  moved input to SDL).
-- `PocketRegistry`: the `SavedDataType` constructor.
-- `PocketDimension`: `TeleportTransition` and `ServerPlayer#teleport`.
-- `data/hammerspace/dimension_type/pocket.json`: field names follow the 26.3 format
-  (`skybox`, `has_fixed_time`, `has_ender_dragon_fight`, `attributes`).
-
-In IntelliJ, Ctrl+click the vanilla class on any red line to see the current name; the fix is
-usually a rename.
+Mods like Immersive Portals render the world on the far side of a portal live, through the opening. This
+mod doesn't: the crack's inside is plain black, so there is nothing on the other side to draw. What it does
+share with them is the seamless part. Crossing is detected on your own client the instant you pass the
+crack's plane, your position, heading and momentum carry across, and the dimension change happens with no
+loading screen.
