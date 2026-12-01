@@ -43,7 +43,8 @@ public final class Hammerspace {
 
         NeoForge.EVENT_BUS.addListener(CommonEvents::onPlayerTick);
 
-        container.registerConfig(ModConfig.Type.COMMON, HammerspaceConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, HammerspaceConfig.SERVER_SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, HammerspaceConfig.CLIENT_SPEC);
     }
 
     public static Identifier id(String path) {
