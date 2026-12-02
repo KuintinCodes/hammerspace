@@ -73,6 +73,19 @@ polished void stone with connected textures, so the whole floor reads as one con
 around its outline only. The walls and ceiling are invisible barriers.
 Place chests, build, decorate.
 
+### Visitors
+
+Your pocket is private by default. To let friends in, open your hammerspace and click **Visitors**: every
+player online is listed (plus anyone you have already let in who is offline right now), each with a tick
+box. Nobody starts ticked. Tick a player and they can walk through your doorway crack into your pocket
+(you open it with **H** as usual, and only you can use it as storage). Untick them and the change is
+instant: if they are inside, they are sent back out to where they came in. Visitors can always tear
+their own way out with **H**, attuned or not.
+
+Players with the `hammerspace:bypass_pocket_access` permission can enter any pocket. Operators
+(permission level 2 and up) have it by default; permission mods such as LuckPerms can grant or deny it.
+Lists are stored with the world, so they apply while you are offline.
+
 | Tier | Plot | Height | Crack slots | Cost |
 | --- | --- | --- | --- | --- |
 | 1 | 17×17 | 10 | 27 | 4 Folds, 8 Ender Pearls, 4 Crying Obsidian |
@@ -124,7 +137,8 @@ src/main/java/dev/q/hammerspace
 ├── data/                               status (synced), storage, tiers & costs, return crack
 ├── menu/                               HammerspaceMenu (pages, buttons), slots
 ├── server/HammerspaceActions           attune, tear/seal cracks, reach in, choose path, upgrade
-├── pocket/                             pocket dimension: plots, building, walking through, bounds
+├── pocket/                             pocket dimension: plots, building, walking through, bounds,
+│                                       visitor lists and access (PocketAccess)
 ├── network/ModPayloads                 key / walk-through / reopen / upgrade packets
 └── event/CommonEvents                  server tick
 src/client/java/dev/q/hammerspace
@@ -133,7 +147,8 @@ src/client/java/dev/q/hammerspace
 ├── client/RiftTransit                  the black between two cracks; hides the loading screen
 ├── client/render/RiftRenderer          draws the tear
 ├── client/render/AstralSky             the pocket dimension's sky
-├── client/screen/AstralButton          astral-styled buttons and tabs
+├── client/screen/AstralButton          astral-styled buttons and tabs (AstralCheckbox too)
+├── client/screen/VisitorsScreen        the tick-box Visitors list
 ├── client/screen/                      HammerspaceScreen, UpgradeScreen
 └── mixin/client/ScreenMixin            blanks the loading screen during a walk-through
 resources/data/hammerspace/dimension*   the pocket dimension (flat void, End skybox)
