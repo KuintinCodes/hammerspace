@@ -16,7 +16,8 @@ import net.minecraft.util.Mth;
  * its broken edges, a hot white rim with a soft teal halo, hairline fractures racing out across the air
  * (branching, joined by spider-web cross cracks, continuing past both tips), and a few loose shards
  * catching the light. When it opens, the fractures spread first and the hole tears open after them. Just
- * after someone walks through, it goes inert: half-sealed, dimmed, then it reopens.
+ * after someone walks through, it goes inert: half-sealed, dimmed, then it reopens. It always turns to face
+ * the viewer, so it is never seen from the side.
  *
  * <p>Everything is flat or gradient colour; the shape is fixed per crack by its UUID.
  */
@@ -49,17 +50,19 @@ public class RiftRenderer extends EntityRenderer<RiftEntity, RiftRenderState> {
         if (state.openness <= 0.002F) {
             return;
         }
-        collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> drawCrack(pose, buffer, state));
+        // Always turned to face the viewer, so it is never seen edge-on.
+        float facing = RiftEntity.yawFacing(camera.pos.x - state.x, camera.pos.z - state.z);
+        collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> drawCrack(pose, buffer, state, facing));
     }
 
-    private static void drawCrack(PoseStack.Pose pose, VertexConsumer buffer, RiftRenderState state) {
+    private static void drawCrack(PoseStack.Pose pose, VertexConsumer buffer, RiftRenderState state, float facing) {
         Random random = new Random(state.seed);
         float hw = state.kind.halfWidth;
         float h = state.kind.height;
         float open = state.openness;
         float inert = state.inertness;
         float time = state.ageInTicks;
-        Plane plane = new Plane(pose, buffer, Mth.cos(state.yRot * Mth.DEG_TO_RAD), Mth.sin(state.yRot * Mth.DEG_TO_RAD));
+        Plane plane = new Plane(pose, buffer, Mth.cos(facing * Mth.DEG_TO_RAD), Mth.sin(facing * Mth.DEG_TO_RAD));
 
         float spread = Math.min(1.0F, open * 2.2F);                 // the fractures race out first
         float length = Math.min(1.0F, open * 1.6F);

@@ -55,13 +55,15 @@ doorway-sized crack in front of you. **Click it** to use it as storage, or **wal
 your pocket dimension.
 
 Walking through is seamless, like a doorway: you come out of a matching crack on the other side at the
-same point in the opening, facing the same way relative to it and still moving. There is no loading
+same point in the opening, facing the same way relative to it and still moving. A crack always turns to face
+whoever looks at it, so you can walk into one from any side. There is no loading
 screen. For a moment the view is the black of the crack you just stepped into, then you are through.
 The crack behind you stays open, so you can turn around and walk straight back out to exactly where you
 went in. Right after you pass through, both cracks go inert for three seconds (half-sealed and dimmed) so
 you can't stumble straight back through by accident; they reopen with a soft chime. Inside the pocket, **H** also opens a crack that leads back out.
 
-Your pocket is a private plot adrift in the astral void. Overhead there are no stars: violet nebula banks
+Your pocket is a private plot adrift in the astral void, lit by a soft lavender skylight (shade under
+your builds, but never pitch dark). Overhead there are no stars: violet nebula banks
 and teal wisps drift across a deep indigo sky, a pale astral river of light arcs from horizon to horizon,
 two distant astral bodies glow through the haze, and a vast arcane sigil of rings hangs directly overhead.
 The whole sky turns very slowly.

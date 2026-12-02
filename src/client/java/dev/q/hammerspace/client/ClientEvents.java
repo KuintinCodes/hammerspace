@@ -36,10 +36,14 @@ public final class ClientEvents {
         }
     }
 
+    /** How close to a crack's heart the player's feet must come to pass through it. */
+    private static final double PASS_RADIUS = 0.4;
+
     /**
-     * Did the player just walk through the back of one of their own doorway cracks? The check runs here, on
-     * the player's own client, against the exact path they moved this tick, so the hop happens the instant
-     * they cross. The server double-checks before moving them.
+     * Did the player just walk into one of their own doorway cracks? A crack always faces whoever looks at
+     * it, so it can be entered from any side: the player passes through when their path this tick carries
+     * them, moving inward, to within {@link #PASS_RADIUS} of its heart. The check runs here, on the player's
+     * own client, so the hop happens the instant they step in; the server double-checks before moving them.
      */
     private static void checkWalkThrough(LocalPlayer player, ClientLevel level) {
         if (crossCooldown > 0) {
@@ -58,22 +62,19 @@ public final class ClientEvents {
         for (RiftEntity rift : level.getEntitiesOfClass(RiftEntity.class, area, rift -> rift.kind().walkable()
                 && !rift.isClosing() && !rift.isInert() && rift.ownerEntityId() == player.getId() && rift.openness(0.0F) > 0.95F)) {
             Vec3 base = rift.position();
-            Vec3 front = RiftEntity.frontNormal(rift.getYRot());
-            double before = from.subtract(base).dot(front);
-            double after = to.subtract(base).dot(front);
-            if (before <= 0.0 || after > 0.0) {
-                continue; // not a front-to-back crossing of this plane
+            double before = Math.hypot(from.x - base.x, from.z - base.z);
+            double after = Math.hypot(to.x - base.x, to.z - base.z);
+            if (after > PASS_RADIUS || after >= before) {
+                continue; // not stepping inward into its heart
             }
-            double t = before / (before - after);
-            Vec3 rel = from.add(to.subtract(from).scale(t)).subtract(base);
-            double u = rel.dot(RiftEntity.across(rift.getYRot()));
-            RiftEntity.Kind kind = rift.kind();
-            if (Math.abs(u) < kind.halfWidth * 0.85 && rel.y > -0.6 && rel.y < kind.height - 1.1) {
-                ClientPlayNetworking.send(new ModPayloads.CrossRift(rift.getId(), player.getDeltaMovement()));
-                RiftTransit.begin(level);
-                crossCooldown = 10;
-                return;
+            double height = to.y - base.y;
+            if (height < -0.6 || height > rift.kind().height - 1.1) {
+                continue;
             }
+            ClientPlayNetworking.send(new ModPayloads.CrossRift(rift.getId(), player.getDeltaMovement()));
+            RiftTransit.begin(level);
+            crossCooldown = 10;
+            return;
         }
     }
 

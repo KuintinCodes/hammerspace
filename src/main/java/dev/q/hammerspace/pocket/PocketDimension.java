@@ -172,14 +172,21 @@ public final class PocketDimension {
         if (player.distanceToSqr(rift.center()) > 3.0 * 3.0) {
             return;
         }
+        // A crack always faces whoever looks at it, so it has no fixed front: it is treated as facing the
+        // player at the moment they walk into it, from whichever direction they came.
+        Vec3 heading = new Vec3(motion.x, 0.0, motion.z);
+        if (heading.lengthSqr() < 1.0E-4) {
+            heading = RiftEntity.frontNormal(player.getYRot());
+        }
+        float approachYaw = RiftEntity.yawFacing(-heading.x, -heading.z);
         if (rift.kind() == RiftEntity.Kind.DOOR && level.dimension() != LEVEL) {
-            enter(player, rift, motion);
+            enter(player, rift, approachYaw, motion);
         } else if (rift.kind() == RiftEntity.Kind.EXIT && level.dimension() == LEVEL) {
-            exit(player, rift, motion);
+            exit(player, rift, approachYaw, motion);
         }
     }
 
-    private static void enter(ServerPlayer player, RiftEntity from, Vec3 motion) {
+    private static void enter(ServerPlayer player, RiftEntity from, float approachYaw, Vec3 motion) {
         MinecraftServer server = HammerspaceActions.level(player).getServer();
         HammerspaceStatus status = ModAttachments.status(player);
         if (status.path() != HammerspacePath.POCKET || status.tier() <= 0) {
@@ -206,7 +213,7 @@ public final class PocketDimension {
             build(pocket, plot, 0, status.tier());
         }
 
-        ModAttachments.setPocketReturn(player, PocketReturn.of(from));
+        ModAttachments.setPocketReturn(player, PocketReturn.of(from, approachYaw));
 
         // The crack on the far side is already open, so the player steps straight out of it.
         Vec3 base = arrivalBase(plot);
@@ -217,11 +224,11 @@ public final class PocketDimension {
         pocket.addFreshEntity(exit);
         from.makeInert(RiftEntity.INERT_TICKS);
 
-        carryAcross(player, from.position(), from.getYRot(), pocket, base, ARRIVAL_YAW, RiftEntity.Kind.EXIT, motion);
+        carryAcross(player, from.position(), approachYaw, pocket, base, ARRIVAL_YAW, RiftEntity.Kind.EXIT, motion);
         HammerspaceActions.setActiveRift(player, exit);
     }
 
-    private static void exit(ServerPlayer player, RiftEntity from, Vec3 motion) {
+    private static void exit(ServerPlayer player, RiftEntity from, float approachYaw, Vec3 motion) {
         MinecraftServer server = HammerspaceActions.level(player).getServer();
         PocketReturn back = ModAttachments.pocketReturn(player);
         ServerLevel target = back.valid() ? server.getLevel(back.dimension()) : null;
@@ -237,15 +244,15 @@ public final class PocketDimension {
         target.addFreshEntity(door);
         from.makeInert(RiftEntity.INERT_TICKS);
 
-        carryAcross(player, from.position(), from.getYRot(), target, back.position(), back.yRot(), RiftEntity.Kind.DOOR, motion);
+        carryAcross(player, from.position(), approachYaw, target, back.position(), back.yRot(), RiftEntity.Kind.DOOR, motion);
         ModAttachments.setPocketReturn(player, PocketReturn.NONE);
         HammerspaceActions.setActiveRift(player, door);
     }
 
     /**
-     * Moves the player from just behind one crack to just in front of another, like walking through a
-     * doorway: same spot in the opening, same height, same speed, and the same heading relative to the crack.
-     * Nothing about the player's view jumps except what lies beyond.
+     * Moves the player from the heart of one crack to just in front of another, like walking through a
+     * doorway: same offset across the opening, same height, same speed, and the same heading relative to
+     * the crack. {@code fromYaw} is the way the first crack faced the player as they walked into it.
      */
     private static void carryAcross(ServerPlayer player, Vec3 fromBase, float fromYaw, ServerLevel to,
                                     Vec3 toBase, float toYaw, RiftEntity.Kind toKind, Vec3 motion) {
@@ -255,9 +262,9 @@ public final class PocketDimension {
         Vec3 toAcross = RiftEntity.across(toYaw);
 
         Vec3 rel = player.position().subtract(fromBase);
-        double u = Mth.clamp(rel.dot(fromAcross), -toKind.halfWidth * 0.8, toKind.halfWidth * 0.8);
+        double u = Mth.clamp(rel.dot(fromAcross), -toKind.halfWidth * 0.5, toKind.halfWidth * 0.5);
         double v = Mth.clamp(rel.y, 0.0, Math.max(0.0, toKind.height - 1.85));
-        double depth = Math.max(-rel.dot(fromFront), 0.05); // how far past the plane the player already is
+        double depth = 0.6; // step out clear of the far crack's heart, so you don't fall straight back in
 
         // Entering the back of one crack means leaving the front of the other: a half turn about the vertical.
         Vec3 arrival = toBase.add(toAcross.scale(-u)).add(0.0, v, 0.0).add(toFront.scale(depth));

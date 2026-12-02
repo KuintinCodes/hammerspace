@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
  * Stepping back out reopens a crack in exactly that spot, so the player walks out the way they came in.
  *
  * @param position the crack's base centre
- * @param yRot     the yaw its front faces (see {@link RiftEntity#frontNormal(float)})
+ * @param yRot     the way it faced the player as they walked in (see {@link RiftEntity#frontNormal(float)});
+ *                 stepping back out, they come out heading the opposite way
  */
 public record PocketReturn(boolean valid, ResourceKey<Level> dimension, Vec3 position, float yRot) {
     public static final PocketReturn NONE = new PocketReturn(false, Level.OVERWORLD, Vec3.ZERO, 0.0F);
@@ -25,7 +26,8 @@ public record PocketReturn(boolean valid, ResourceKey<Level> dimension, Vec3 pos
             Codec.FLOAT.optionalFieldOf("y_rot", 0.0F).forGetter(PocketReturn::yRot)
     ).apply(instance, PocketReturn::new));
 
-    public static PocketReturn of(RiftEntity rift) {
-        return new PocketReturn(true, rift.level().dimension(), rift.position(), rift.getYRot());
+    /** @param yRot the way the crack faced the player as they walked into it */
+    public static PocketReturn of(RiftEntity rift, float yRot) {
+        return new PocketReturn(true, rift.level().dimension(), rift.position(), yRot);
     }
 }
