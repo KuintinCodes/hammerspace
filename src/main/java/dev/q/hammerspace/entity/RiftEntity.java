@@ -74,12 +74,21 @@ public class RiftEntity extends Entity {
     /** Already fully open when it appears (the crack a player steps out of). */
     private static final EntityDataAccessor<Boolean> DATA_INSTANT = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_CLOSING = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Just walked through: the crack half-seals and can't be walked through again for a moment. */
+    private static final EntityDataAccessor<Boolean> DATA_INERT = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.BOOLEAN);
+
+    /** How long a crack stays inert after someone walks through it. */
+    public static final int INERT_TICKS = 60;
 
     private @Nullable UUID ownerUuid;
     /** An anchor (the crack you arrive through) stays open while its owner is within range, however long they leave it. */
     private boolean anchor;
     private int idleTicks;
     private int closeTicks;
+    private int inertTicks;
+    /** Client-side easing toward the inert look, so the crack visibly narrows and then reopens. */
+    private float inertBlend;
+    private float inertBlendO;
 
     public RiftEntity(EntityType<? extends RiftEntity> type, Level level) {
         super(type, level);
@@ -106,6 +115,7 @@ public class RiftEntity extends Entity {
         builder.define(DATA_OWNER, -1);
         builder.define(DATA_INSTANT, false);
         builder.define(DATA_CLOSING, false);
+        builder.define(DATA_INERT, false);
     }
 
     @Override
@@ -113,6 +123,11 @@ public class RiftEntity extends Entity {
         super.onSyncedDataUpdated(accessor);
         if (DATA_KIND.equals(accessor)) {
             refreshDimensions();
+        }
+        if (DATA_INERT.equals(accessor) && tickCount == 0 && entityData.get(DATA_INERT)) {
+            // Arrived already inert (the crack you step out of): start in the narrowed look.
+            inertBlend = 1.0F;
+            inertBlendO = 1.0F;
         }
     }
 
@@ -156,6 +171,23 @@ public class RiftEntity extends Entity {
 
     public boolean isClosing() {
         return entityData.get(DATA_CLOSING);
+    }
+
+    public boolean isInert() {
+        return entityData.get(DATA_INERT);
+    }
+
+    /** Makes the crack inert for {@code ticks}: it can still be clicked, but not walked through. */
+    public void makeInert(int ticks) {
+        inertTicks = Math.max(inertTicks, ticks);
+        entityData.set(DATA_INERT, true);
+        inertBlend = 1.0F;
+        inertBlendO = 1.0F;
+    }
+
+    /** 0 = fully open, 1 = fully inert, eased, for rendering. */
+    public float inertness(float partialTick) {
+        return Mth.lerp(partialTick, inertBlendO, inertBlend);
     }
 
     /** Resets the idle timer: someone is using this crack. */
@@ -219,6 +251,13 @@ public class RiftEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        inertBlendO = inertBlend;
+        inertBlend += ((isInert() ? 1.0F : 0.0F) - inertBlend) * 0.2F;
+        if (!level().isClientSide() && inertTicks > 0 && --inertTicks == 0) {
+            entityData.set(DATA_INERT, false);
+            Vec3 c = center();
+            level().playSound(null, c.x, c.y, c.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.5F, 1.4F);
+        }
         if (isClosing()) {
             closeTicks++;
             if (!level().isClientSide() && closeTicks >= CLOSE_TICKS) {

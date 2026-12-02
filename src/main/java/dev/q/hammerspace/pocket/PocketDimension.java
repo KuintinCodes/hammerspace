@@ -166,7 +166,7 @@ public final class PocketDimension {
     public static void crossThrough(ServerPlayer player, int riftId, Vec3 motion) {
         ServerLevel level = HammerspaceActions.level(player);
         if (!(level.getEntity(riftId) instanceof RiftEntity rift) || !rift.isOwnedBy(player)
-                || !rift.kind().walkable() || rift.isClosing() || player.isSpectator() || !player.isAlive()) {
+                || !rift.kind().walkable() || rift.isClosing() || rift.isInert() || player.isSpectator() || !player.isAlive()) {
             return;
         }
         if (player.distanceToSqr(rift.center()) > 3.0 * 3.0) {
@@ -213,7 +213,9 @@ public final class PocketDimension {
         pocket.getChunk(BlockPos.containing(base));
         RiftEntity exit = RiftEntity.create(ModEntities.RIFT, pocket, player, RiftEntity.Kind.EXIT, base, ARRIVAL_YAW, true);
         exit.setAnchor(true);
+        exit.makeInert(RiftEntity.INERT_TICKS);
         pocket.addFreshEntity(exit);
+        from.makeInert(RiftEntity.INERT_TICKS);
 
         carryAcross(player, from.position(), from.getYRot(), pocket, base, ARRIVAL_YAW, RiftEntity.Kind.EXIT, motion);
         HammerspaceActions.setActiveRift(player, exit);
@@ -231,7 +233,9 @@ public final class PocketDimension {
         // Reopen the crack the player came in through, in exactly the same place.
         target.getChunk(BlockPos.containing(back.position()));
         RiftEntity door = RiftEntity.create(ModEntities.RIFT, target, player, RiftEntity.Kind.DOOR, back.position(), back.yRot(), true);
+        door.makeInert(RiftEntity.INERT_TICKS);
         target.addFreshEntity(door);
+        from.makeInert(RiftEntity.INERT_TICKS);
 
         carryAcross(player, from.position(), from.getYRot(), target, back.position(), back.yRot(), RiftEntity.Kind.DOOR, motion);
         ModAttachments.setPocketReturn(player, PocketReturn.NONE);

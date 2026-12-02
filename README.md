@@ -58,7 +58,8 @@ Walking through is seamless, like a doorway: you come out of a matching crack on
 same point in the opening, facing the same way relative to it and still moving. There is no loading
 screen. For a moment the view is the black of the crack you just stepped into, then you are through.
 The crack behind you stays open, so you can turn around and walk straight back out to exactly where you
-went in. Inside the pocket, **H** also opens a crack that leads back out.
+went in. Right after you pass through, both cracks go inert for three seconds (half-sealed and dimmed) so
+you can't stumble straight back through by accident; they reopen with a soft chime. Inside the pocket, **H** also opens a crack that leads back out.
 
 Your pocket is a private plot adrift in the astral void. Overhead there are no stars: violet nebula banks
 and teal wisps drift across a deep indigo sky, a pale astral river of light arcs from horizon to horizon,
@@ -95,7 +96,9 @@ silver line work.
 - **GUI**: the vault is a silver-framed panel of drifting void with recessed slots. Panels, buttons, tabs,
   the search field and the upgrade cards are nine-slice sprites, and unopened space shows as sealed slots.
 - **The pocket sky** is a 6×1024px cube map, smoothly filtered, drawn unlit around the camera.
-- **The crack** is pure void edged with a teal halo and a lavender rim.
+- **The crack** looks like reality breaking like glass: a torn hole of pure void with violet light
+  bleeding in from its broken edges, a white-hot rim and teal halo, hairline fractures that race out
+  first (branching, joined by web cracks, running past both tips) and loose shards catching the light.
 
 All textures, the sky included, come from `tools/astral_textures.py` (Pillow + NumPy). Edit it and run
 `python3 tools/astral_textures.py` to regenerate them (the sky takes about a minute).
