@@ -60,7 +60,7 @@ public final class ClientEvents {
         }
         AABB area = player.getBoundingBox().inflate(3.0);
         for (RiftEntity rift : level.getEntitiesOfClass(RiftEntity.class, area, rift -> rift.kind().walkable()
-                && !rift.isClosing() && !rift.isInert() && rift.ownerEntityId() == player.getId() && rift.openness(0.0F) > 0.95F)) {
+                && !rift.isClosing() && !rift.isInert() && rift.openness(0.0F) > 0.95F && ClientAccess.mayWalkThrough(rift, player, level))) {
             Vec3 base = rift.position();
             double before = Math.hypot(from.x - base.x, from.z - base.z);
             double after = Math.hypot(to.x - base.x, to.z - base.z);

@@ -3,9 +3,12 @@ package dev.q.hammerspace.client.screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.q.hammerspace.Hammerspace;
 import dev.q.hammerspace.client.HammerspaceClient;
+import dev.q.hammerspace.data.HammerspacePath;
+import dev.q.hammerspace.network.ModPayloads;
 import dev.q.hammerspace.menu.HammerSlot;
 import dev.q.hammerspace.menu.HammerspaceMenu;
 import java.util.Locale;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -38,9 +41,10 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
     private static final int MATCH_COLOR = 0xFF7DFFEE;
 
     private static final int SIDE_WIDTH = 78;
-    private static final int SIDE_PANEL_HEIGHT = 130;
+    private static final int SIDE_PANEL_HEIGHT = 150;
 
     private final Button[] tabs = new Button[9];
+    private Button visitorsButton;
     private EditBox search;
     private String query = "";
 
@@ -68,6 +72,9 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         addSideButton(x, y + 40, "deposit", b -> pressMenuButton(HammerspaceMenu.BTN_DEPOSIT));
         addSideButton(x, y + 60, "quick_stack", b -> pressMenuButton(HammerspaceMenu.BTN_QUICK_STACK));
         addSideButton(x, y + 88, "upgrades", b -> openUpgrades());
+        visitorsButton = AstralButton.create(x, y + 108, SIDE_WIDTH, 18, Component.translatable("gui.hammerspace.visitors"),
+                b -> openVisitors(), Component.translatable("gui.hammerspace.visitors.tooltip"));
+        addRenderableWidget(visitorsButton);
 
         search = new EditBox(font, leftPos + imageWidth + 10, topPos + 22, 88, 10,
                 Component.translatable("gui.hammerspace.search"));
@@ -101,6 +108,15 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
         minecraft.gui.setScreen(new UpgradeScreen());
     }
 
+    private void openVisitors() {
+        if (minecraft == null || minecraft.player == null) {
+            return;
+        }
+        minecraft.player.closeContainer();
+        minecraft.gui.setScreen(new VisitorsScreen());
+        ClientPlayNetworking.send(ModPayloads.RequestVisitors.INSTANCE);
+    }
+
     /** Tab count and search unlock arrive from the server after the screen opens, so poll them. */
     private void refreshWidgets() {
         int pages = menu.pageCount();
@@ -109,6 +125,8 @@ public class HammerspaceScreen extends AbstractContainerScreen<HammerspaceMenu> 
             tabs[i].visible = pages > 1 && i < pages;
             tabs[i].active = i != page;
         }
+
+        visitorsButton.visible = menu.path() == HammerspacePath.POCKET && menu.tier() > 0;
 
         boolean searchable = menu.searchUnlocked();
         search.visible = searchable;

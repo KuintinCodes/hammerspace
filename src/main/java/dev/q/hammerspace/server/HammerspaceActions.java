@@ -92,10 +92,10 @@ public final class HammerspaceActions {
 
     /** The kind of crack this player tears open right now. */
     public static RiftEntity.Kind kindFor(ServerPlayer player, HammerspaceStatus status) {
-        if (status.path() != HammerspacePath.POCKET || status.tier() <= 0) {
-            return RiftEntity.Kind.STORAGE;
+        if (level(player).dimension() == PocketDimension.LEVEL) {
+            return RiftEntity.Kind.EXIT; // anyone inside a pocket, owner or visitor, can always tear a way out
         }
-        return level(player).dimension() == PocketDimension.LEVEL ? RiftEntity.Kind.EXIT : RiftEntity.Kind.DOOR;
+        return status.path() == HammerspacePath.POCKET && status.tier() > 0 ? RiftEntity.Kind.DOOR : RiftEntity.Kind.STORAGE;
     }
 
     /** The Hammerspace key: tears a crack open beside the player, or seals the one they already have open. */
@@ -114,7 +114,8 @@ public final class HammerspaceActions {
         }
 
         HammerspaceStatus status = ModAttachments.status(player);
-        if (!status.attuned()) {
+        boolean inPocket = level(player).dimension() == PocketDimension.LEVEL;
+        if (!status.attuned() && !inPocket) {
             if (HammerspaceConfig.REQUIRE_ATTUNEMENT) {
                 tell(player, "hammerspace.msg.not_attuned");
                 return;

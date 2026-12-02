@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import java.util.UUID;
 
 /**
  * The pocket dimension: one shared void level (defined by the data pack in
@@ -69,6 +70,7 @@ public final class PocketDimension {
             next = next.withPlot(plot);
         }
         build(pocket, plot, oldTier, next.tier());
+        PocketRegistry.get(server).setTier(player.getUUID(), next.tier());
         return next;
     }
 
@@ -165,9 +167,16 @@ public final class PocketDimension {
      */
     public static void crossThrough(ServerPlayer player, int riftId, Vec3 motion) {
         ServerLevel level = HammerspaceActions.level(player);
-        if (!(level.getEntity(riftId) instanceof RiftEntity rift) || !rift.isOwnedBy(player)
+        if (!(level.getEntity(riftId) instanceof RiftEntity rift)
                 || !rift.kind().walkable() || rift.isClosing() || rift.isInert() || player.isSpectator() || !player.isAlive()) {
             return;
+        }
+        // Your own cracks always; someone else's doorway only if they let you in (or you bypass the lists).
+        ServerPlayer owner = rift.owner();
+        if (!rift.isOwnedBy(player)) {
+            if (rift.kind() != RiftEntity.Kind.DOOR || owner == null || !PocketAccess.mayEnter(player, owner.getUUID())) {
+                return;
+            }
         }
         if (player.distanceToSqr(rift.center()) > 3.0 * 3.0) {
             return;
@@ -179,16 +188,17 @@ public final class PocketDimension {
             heading = RiftEntity.frontNormal(player.getYRot());
         }
         float approachYaw = RiftEntity.yawFacing(-heading.x, -heading.z);
-        if (rift.kind() == RiftEntity.Kind.DOOR && level.dimension() != LEVEL) {
-            enter(player, rift, approachYaw, motion);
+        if (rift.kind() == RiftEntity.Kind.DOOR && level.dimension() != LEVEL && owner != null) {
+            enter(player, owner, rift, approachYaw, motion);
         } else if (rift.kind() == RiftEntity.Kind.EXIT && level.dimension() == LEVEL) {
             exit(player, rift, approachYaw, motion);
         }
     }
 
-    private static void enter(ServerPlayer player, RiftEntity from, float approachYaw, Vec3 motion) {
+    /** Walks {@code player} into {@code owner}'s pocket (their own, or one they are a guest of). */
+    private static void enter(ServerPlayer player, ServerPlayer owner, RiftEntity from, float approachYaw, Vec3 motion) {
         MinecraftServer server = HammerspaceActions.level(player).getServer();
-        HammerspaceStatus status = ModAttachments.status(player);
+        HammerspaceStatus status = ModAttachments.status(owner);
         if (status.path() != HammerspacePath.POCKET || status.tier() <= 0) {
             HammerspaceActions.tell(player, "hammerspace.msg.no_pocket");
             return;
@@ -201,17 +211,18 @@ public final class PocketDimension {
 
         int plot = status.plot();
         if (plot < 0) {
-            HammerspaceStatus prepared = prepareForTier(player, status, 0);
+            HammerspaceStatus prepared = prepareForTier(owner, status, 0);
             if (prepared == null) {
                 return;
             }
             status = prepared;
-            ModAttachments.setStatus(player, status);
+            ModAttachments.setStatus(owner, status);
             plot = status.plot();
         } else if (!pocket.getBlockState(center(plot)).is(ModBlocks.VOID_TILE)) {
             // The plot was never generated or was wiped (e.g. the dimension folder was deleted): rebuild it.
             build(pocket, plot, 0, status.tier());
         }
+        PocketRegistry.get(server).setTier(owner.getUUID(), status.tier());
 
         ModAttachments.setPocketReturn(player, PocketReturn.of(from, approachYaw));
 
@@ -226,6 +237,10 @@ public final class PocketDimension {
 
         carryAcross(player, from.position(), approachYaw, pocket, base, ARRIVAL_YAW, RiftEntity.Kind.EXIT, motion);
         HammerspaceActions.setActiveRift(player, exit);
+        if (player != owner) {
+            HammerspaceActions.tell(player, "hammerspace.msg.visiting", owner.getName());
+            HammerspaceActions.tell(owner, "hammerspace.msg.visitor_arrived", player.getName());
+        }
     }
 
     private static void exit(ServerPlayer player, RiftEntity from, float approachYaw, Vec3 motion) {
@@ -239,7 +254,10 @@ public final class PocketDimension {
 
         // Reopen the crack the player came in through, in exactly the same place.
         target.getChunk(BlockPos.containing(back.position()));
-        RiftEntity door = RiftEntity.create(ModEntities.RIFT, target, player, RiftEntity.Kind.DOOR, back.position(), back.yRot(), true);
+        // A visitor with no pocket of their own comes back out of a plain crack, not a doorway.
+        HammerspaceStatus status = ModAttachments.status(player);
+        RiftEntity.Kind kind = status.path() == HammerspacePath.POCKET && status.tier() > 0 ? RiftEntity.Kind.DOOR : RiftEntity.Kind.STORAGE;
+        RiftEntity door = RiftEntity.create(ModEntities.RIFT, target, player, kind, back.position(), back.yRot(), true);
         door.makeInert(RiftEntity.INERT_TICKS);
         target.addFreshEntity(door);
         from.makeInert(RiftEntity.INERT_TICKS);
@@ -299,28 +317,56 @@ public final class PocketDimension {
     }
 
     /**
-     * Called every 10 ticks for each player. Keeps anyone inside the pocket dimension within their own plot;
-     * the barrier shell should make this unnecessary, but it guards against /tp, ender pearls and the like.
+     * Called every 10 ticks for each player. Works out whose plot the player is standing in and checks they
+     * may be there: the owner, a guest on the owner's list, or someone who bypasses the lists. Anyone else
+     * (an un-ticked guest, someone who wandered or was teleported in) is sent back out. Also keeps people
+     * inside the plot's walls, guarding against /tp, ender pearls and the like.
      */
     public static void tick(ServerPlayer player) {
         ServerLevel level = HammerspaceActions.level(player);
         if (level.dimension() != LEVEL || player.isSpectator()) {
             return;
         }
-        HammerspaceStatus status = ModAttachments.status(player);
-        if (status.path() != HammerspacePath.POCKET || status.plot() < 0) {
-            // Somebody without a pocket ended up here. Send them home.
-            ejectHome(player, level.getServer());
+        MinecraftServer server = level.getServer();
+        PocketRegistry registry = PocketRegistry.get(server);
+        int plot = Math.round((float) (player.getX() / SPACING));
+        UUID owner = plot >= 0 ? registry.ownerOfPlot(plot) : null;
+        if (owner == null || !PocketAccess.mayEnter(player, owner)) {
+            if (owner != null) {
+                HammerspaceActions.warn(player, "hammerspace.msg.not_welcome");
+            }
+            eject(player, server);
             return;
         }
-        BlockPos c = center(status.plot());
-        int r = HammerspaceTiers.pocketRadius(status.tier());
+
+        int tier = registry.tierOf(owner);
+        if (tier < 0) {
+            ServerPlayer ownerPlayer = server.getPlayerList().getPlayer(owner);
+            tier = ownerPlayer != null ? ModAttachments.status(ownerPlayer).tier() : HammerspaceTiers.MAX_TIER;
+        }
+        BlockPos c = center(plot);
+        int r = HammerspaceTiers.pocketRadius(Math.max(1, tier));
         double dx = Math.abs(player.getX() - (c.getX() + 0.5));
         double dz = Math.abs(player.getZ() - (c.getZ() + 0.5));
         if (dx > r + 2 || dz > r + 2 || player.getY() < FLOOR_Y - 6) {
             player.teleportTo(c.getX() + 0.5, FLOOR_Y + 1, c.getZ() + 0.5);
             player.resetFallDistance();
         }
+    }
+
+    /** Sends a player out of the pocket dimension: back where they came in if we know it, else home. */
+    private static void eject(ServerPlayer player, MinecraftServer server) {
+        PocketReturn back = ModAttachments.pocketReturn(player);
+        ServerLevel target = back.valid() ? server.getLevel(back.dimension()) : null;
+        if (target == null || target.dimension() == LEVEL) {
+            ejectHome(player, server);
+            return;
+        }
+        player.closeContainer();
+        Vec3 out = back.position().add(RiftEntity.frontNormal(back.yRot()).scale(0.8));
+        player.teleport(new TeleportTransition(target, out, Vec3.ZERO, back.yRot(), player.getXRot(), TeleportTransition.DO_NOTHING));
+        player.resetFallDistance();
+        ModAttachments.setPocketReturn(player, PocketReturn.NONE);
     }
 
     private PocketDimension() {

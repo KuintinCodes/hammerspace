@@ -56,5 +56,17 @@
   "gui.hammerspace.cost": "Cost",
   "gui.hammerspace.cost_line": "%s/%s %s",
   "hammerspace.msg.no_room": "There is no open air beside you to tear.",
-  "hammerspace.msg.not_yours": "Your hand meets nothing. This crack belongs to someone else."
+  "hammerspace.msg.not_yours": "Your hand meets nothing. This crack belongs to someone else.",
+  "hammerspace.msg.visiting": "You step into %s's pocket.",
+  "hammerspace.msg.visitor_arrived": "%s stepped into your pocket.",
+  "hammerspace.msg.not_welcome": "This pocket is closed to you. You are sent back out.",
+  "gui.hammerspace.visitors": "Visitors",
+  "gui.hammerspace.visitors.tooltip": "Choose who may walk into your pocket",
+  "gui.hammerspace.visitors.title": "Pocket Visitors",
+  "gui.hammerspace.visitors.hint": "Ticked players may walk through your crack",
+  "gui.hammerspace.visitors.loading": "Listening for other travellers…",
+  "gui.hammerspace.visitors.empty": "No one else is here right now.",
+  "gui.hammerspace.visitors.allowed": "Allowed",
+  "gui.hammerspace.visitors.denied": "Not allowed",
+  "gui.hammerspace.visitors.offline": "%s · offline"
 }
